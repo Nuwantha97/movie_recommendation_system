@@ -1,16 +1,7 @@
-import bgGoldenHorizon from "../assets/images/bg_golden_horizon.jpg";
-
 export default function HeroBanner() {
   return (
     <div className="hero-banner">
-      <div className="hero-banner-bg" aria-hidden="true">
-        <img
-          src={bgGoldenHorizon}
-          alt=""
-          className="hero-banner-img"
-          referrerPolicy="no-referrer"
-        />
-      </div>
+      <div className="hero-banner-bg" aria-hidden="true" />
       <div className="hero-banner-overlay" />
       <div className="hero-banner-content">
         <p className="hero-kicker">Dual-Signal Cinema Intelligence</p>

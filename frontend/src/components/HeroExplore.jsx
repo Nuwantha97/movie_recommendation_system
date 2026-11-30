@@ -4,7 +4,6 @@ import AsyncCombobox from "./AsyncCombobox";
 import MoviePoster from "./MoviePoster";
 import ChipList from "./ChipList";
 import HeroBanner from "./HeroBanner";
-import bgEmeraldRainforest from "../assets/images/bg_emerald_rainforest.jpg";
 
 const FEATURED_SEEDS = [
   { id: 16254, title: "Inception", year: 2010, poster_path: "/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg" },
@@ -177,12 +176,7 @@ export default function HeroExplore({ query, setQuery, onSubmit, loading }) {
       {/* Featured Movie Photo Seeds */}
       <div className="hero-featured-section">
         <div className="featured-backdrop-wrap" aria-hidden="true">
-          <img
-            src={bgEmeraldRainforest}
-            alt=""
-            className="featured-backdrop-img"
-            referrerPolicy="no-referrer"
-          />
+          <div className="featured-backdrop-image" />
           <div className="featured-backdrop-scrim" />
         </div>
         <div className="featured-section-header">

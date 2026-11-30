@@ -5,7 +5,6 @@ import Results from "./components/Results";
 import MovieDetail from "./components/MovieDetail";
 import Logo from "./components/Logo";
 import Footer from "./components/Footer";
-import bgFestivalTerrace from "./assets/images/bg_festival_terrace.jpg";
 import { isAbort, recommend, recommendPage, recommendExplanations } from "./api";
 import { INITIAL_QUERY, SELECTION_LIMITS, addSelection, buildRequest, canSubmit, withinSelectionLimits } from "./query";
 
@@ -326,37 +325,32 @@ export default function App() {
     clearResults();
   }
 
+  const BrandTitle = route.page === "movie" ? "div" : "h1";
+
   return (
     <div className="app">
       <div className="app-backdrop" aria-hidden="true">
-        <img
-          src={bgFestivalTerrace}
-          alt=""
-          className="app-backdrop-img"
-          referrerPolicy="no-referrer"
-        />
+        <div className="app-backdrop-image" />
         <div className="app-backdrop-scrim" />
       </div>
 
       <header className="site-header">
         <div className="header-inner">
           <div className="header-brand-group">
-            <h1>
-              <a
-                href="/"
-                className="brand-link"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigateToHome();
-                }}
-              >
-                <Logo size={40} />
-                <div className="brand-titles">
-                  <span className="brand-wordmark">DualLens</span>
-                  <span className="brand-subtitle">Dual-Signal Movie Recommendation System</span>
-                </div>
-              </a>
-            </h1>
+            <a
+              href="/"
+              className="brand-link"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToHome();
+              }}
+            >
+              <Logo size={40} />
+              <BrandTitle className="brand-titles">
+                <span className="brand-wordmark">DualLens:</span>{" "}
+                <span className="brand-subtitle">Dual-Signal Movie Recommendation System</span>
+              </BrandTitle>
+            </a>
           </div>
           <div className="header-signals-legend" aria-label="Recommendation signals">
             <span className="legend-tag">Tags Signal</span>
