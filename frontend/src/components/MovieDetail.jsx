@@ -171,11 +171,9 @@ export default function MovieDetail({ movieId, initialMovie, onBack, onSeedMovie
 
       <article className="detail-card">
         <div className="detail-backdrop-wrap" aria-hidden="true">
-          <img
-            src={detailBackdrop}
-            alt=""
-            className="detail-backdrop-img"
-            referrerPolicy="no-referrer"
+          <div
+            className="detail-backdrop-image"
+            style={{ backgroundImage: `url(${detailBackdrop})` }}
           />
           <div className="detail-backdrop-scrim" />
         </div>
