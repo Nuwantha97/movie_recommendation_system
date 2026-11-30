@@ -3,22 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DualLens – Find Similar Movies &amp; Movie Recommendations</title>
+    <title>DualLens - Find Similar Movies &amp; Movie Recommendations</title>
     <meta name="description" content="Find similar movies with DualLens. Start with a movie you like or describe a plot to get recommendations based on storylines, genres, keywords, and tags." />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://duallens-movies.app/" />
+
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="DualLens" />
-    <meta property="og:title" content="DualLens – Find Similar Movies &amp; Movie Recommendations" />
+    <meta property="og:title" content="DualLens - Find Similar Movies &amp; Movie Recommendations" />
     <meta property="og:description" content="Find similar movies with DualLens. Start with a movie you like or describe a plot to get recommendations based on storylines, genres, keywords, and tags." />
     <meta property="og:url" content="https://duallens-movies.app/" />
     <meta property="og:image" content="https://duallens-movies.app/logo.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1536" />
+    <meta property="og:image:height" content="1024" />
     <meta property="og:image:alt" content="DualLens logo" />
+
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="DualLens – Find Similar Movies &amp; Movie Recommendations" />
+    <meta name="twitter:title" content="DualLens - Find Similar Movies &amp; Movie Recommendations" />
     <meta name="twitter:description" content="Find similar movies with DualLens. Start with a movie you like or describe a plot to get recommendations based on storylines, genres, keywords, and tags." />
     <meta name="twitter:image" content="https://duallens-movies.app/logo.png" />
     <meta name="twitter:image:alt" content="DualLens logo" />
+
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -26,24 +32,68 @@
         "name": "DualLens",
         "url": "https://duallens-movies.app/",
         "description": "Find similar movies with DualLens. Start with a movie you like or describe a plot to get recommendations based on storylines, genres, keywords, and tags.",
-        "applicationCategory": "EntertainmentApplication"
+        "applicationCategory": "EntertainmentApplication",
+        "operatingSystem": "Any"
       }
     </script>
+
+    <style>
+      #boot-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #E2E8F0;
+        transition: opacity 0.3s ease;
+      }
+      #boot-loader.hide { opacity: 0; pointer-events: none; }
+      .boot-spinner {
+        width: 40px;
+        height: 40px;
+        border: 4px solid #cbd5e1;
+        border-top-color: #334155;
+        border-radius: 50%;
+        animation: boot-spin 0.8s linear infinite;
+      }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+    </style>
+
     <!-- Google AdSense -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6607775061175830"
-     crossorigin="anonymous"></script>
+      crossorigin="anonymous"></script>
+
     <meta name="theme-color" content="#E2E8F0" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body>
+    <div id="boot-loader"><div class="boot-spinner"></div></div>
     <div id="root">
+      <!-- Static fallback for crawlers that don't run JavaScript. React replaces this on load. -->
       <h1>DualLens: Dual-Signal Movie Recommendation System</h1>
+      <p>
+        DualLens helps you find movies similar to ones you already like. Pick a few
+        favorite films, or describe a plot, and DualLens compares two separate
+        signals: tag similarity (genres, cast, director, and keywords) and plot
+        similarity (the storyline itself). You choose how much weight each signal
+        gets, and you receive a ranked list of recommendations with a short
+        explanation of why each movie matches.
+      </p>
     </div>
+    <script>
+      // Safety net: remove the loader after 8s even if the app fails to mount
+      setTimeout(function () {
+        var l = document.getElementById('boot-loader');
+        if (l) l.remove();
+      }, 8000);
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
