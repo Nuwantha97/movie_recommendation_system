@@ -1,381 +1,277 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AsyncCombobox from "./AsyncCombobox";
 import ChipList from "./ChipList";
+import Modal from "./Modal";
 import MoviePoster from "./MoviePoster";
 import { searchLanguages, searchMovies, searchTags } from "../api";
 import { GENRES, TAG_LABELS, languageName } from "../constants";
 import { addSelection, canSubmit, dateRangeInvalid, getPlotTextError, SELECTION_LIMITS } from "../query";
 
-const tagKey = (t) => `${t.tag_type}:${t.name}`;
-const tagName = (t) => (t.tag_type === "spoken_languages" ? languageName(t.name) : t.name);
-const tagLabel = (t) => `${TAG_LABELS[t.tag_type] ?? t.tag_type}: ${tagName(t)}`;
-const movieYear = (m) => m.year ?? m.release_year ?? "";
+const FEATURED_MOVIES = [
+  { id: 16254, title: "Inception", year: 2010, poster_path: "/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg" },
+  { id: 95519, title: "Interstellar", year: 2014, poster_path: "/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg" },
+  { id: 117, title: "The Dark Knight", year: 2008, poster_path: "/qJ2tW6WMUDux911r6m7haRef0WH.jpg" },
+  { id: 478, title: "The Matrix", year: 1999, poster_path: "/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg" },
+  { id: 429, title: "Fight Club", year: 1999, poster_path: "/jSziioSwPVrOy9Yow3XhWIBDjq1.jpg" },
+  { id: 551, title: "Pulp Fiction", year: 1994, poster_path: "/vQWk5YBFWF4bZaofAbv0tShwBvQ.jpg" },
+];
+const PLOT_PROMPTS = [
+  ["Dream heist", "A high-stakes heist within layered dreams where physics and reality collapse."],
+  ["Neon noir", "Atmospheric neo-noir detective chasing answers in a neon cyberpunk metropolis."],
+  ["Deep space", "Deep space expedition testing the boundaries of time, love, and human survival."],
+  ["Mind games", "A razor-sharp psychological chess match between a detective and an enigmatic criminal."],
+];
+const movieKey = (movie) => String(movie.id);
+const movieYear = (movie) => movie.year ?? movie.release_year ?? movie.release_date?.slice(0, 4);
+const movieLabel = (movie) => movieYear(movie) ? `${movie.title} (${movieYear(movie)})` : movie.title;
+const tagKey = (tag) => `${tag.tag_type}:${tag.name}`;
+const tagName = (tag) => tag.tag_type === "spoken_languages" ? languageName(tag.name) : tag.name;
+const tagType = (tag) => TAG_LABELS[tag.tag_type] ?? tag.tag_type;
 
-function ToggleGroup({ legend, options, selected, limit, onToggle }) {
+function resetAdvanced(query) {
+  return { ...query, tags: [], languages: [], genres: [], dateFrom: "", dateTo: "", tagWeight: 0.5 };
+}
+
+function AdvancedFilters({ query, setQuery, backendErrors, onClearBackendError }) {
+  const patch = (values) => setQuery((current) => ({ ...current, ...values }));
+  const plotInactive = query.movies.length === 0 && !query.plotText.trim();
+  const tagPercent = plotInactive ? 100 : Math.round(query.tagWeight * 100);
+  const dateError = dateRangeInvalid(query) ? "The start date must be on or before the end date." : backendErrors.date_from || backendErrors.date_to;
+
+  function updateDate(field, value) {
+    patch({ [field]: value });
+    onClearBackendError("date_from");
+    onClearBackendError("date_to");
+  }
+
   return (
-    <fieldset className="field">
-      <legend>{legend} ({selected.length}/{limit})</legend>
-      <div className="toggles">
-        {options.map((o) => {
-          const value = typeof o === "string" ? o : o.value;
-          const label = typeof o === "string" ? o : o.label;
-          const on = selected.includes(value);
-          return (
-            <button
-              key={value}
-              type="button"
-              className={on ? "toggle on" : "toggle"}
-              aria-pressed={on}
-              disabled={!on && selected.length >= limit}
-              onClick={() => onToggle(value)}
-            >
-              {label}
-            </button>
-          );
-        })}
+    <div className="advanced-fields">
+      <div className="field">
+        <label htmlFor="tag-search" id="tag-search-label">People, keywords and more <small>{query.tags.length}/{SELECTION_LIMITS.tags}</small></label>
+        <p className="note">Tags influence the ranking.</p>
+        <AsyncCombobox
+          id="tag-search" placeholder="Director, cast, keyword, country"
+          minChars={3} disabled={query.tags.length >= SELECTION_LIMITS.tags} fetchOptions={searchTags}
+          onSelect={(tag) => setQuery((current) => addSelection(current, "tags", tag))}
+          getKey={tagKey} isSelected={(tag) => query.tags.some((selected) => tagKey(selected) === tagKey(tag))}
+          renderOption={(tag) => <><span>{tagName(tag)}</span><span className="opt-badge">{tagType(tag)}</span></>}
+        />
+        <ChipList items={query.tags} getKey={tagKey} getLabel={(tag) => `${tagType(tag)}: ${tagName(tag)}`}
+          onRemove={(tag) => patch({ tags: query.tags.filter((item) => tagKey(item) !== tagKey(tag)) })} />
       </div>
-    </fieldset>
+
+      <h3>Strict filters</h3>
+      <div className="field">
+        <label htmlFor="language-search" id="language-search-label">Original language <small>{query.languages.length}/{SELECTION_LIMITS.languages}</small></label>
+        <AsyncCombobox
+          id="language-search" placeholder="Name or code, e.g. Tamil or ta"
+          fetchOptions={searchLanguages} disabled={query.languages.length >= SELECTION_LIMITS.languages}
+          onSelect={(language) => setQuery((current) => addSelection(current, "languages", language.name))}
+          getKey={(language) => language.name} isSelected={(language) => query.languages.includes(language.name)}
+          renderOption={(language) => <><span>{languageName(language.name)}</span><span className="opt-badge">{language.name}</span></>}
+        />
+        <ChipList items={query.languages} getKey={(code) => code} getLabel={(code) => `${languageName(code)} (${code})`}
+          onRemove={(code) => patch({ languages: query.languages.filter((item) => item !== code) })} />
+      </div>
+      <fieldset className="field">
+        <legend>Genres (any of) <small>{query.genres.length}/{SELECTION_LIMITS.genres}</small></legend>
+        <div className="toggles">
+          {GENRES.map((genre) => {
+            const selected = query.genres.includes(genre);
+            return (
+              <button key={genre} type="button" aria-pressed={selected} className="toggle"
+                disabled={!selected && query.genres.length >= SELECTION_LIMITS.genres}
+                onClick={() => setQuery((current) => selected
+                  ? { ...current, genres: current.genres.filter((value) => value !== genre) }
+                  : addSelection(current, "genres", genre))}
+              >{genre}</button>
+            );
+          })}
+        </div>
+      </fieldset>
+      <fieldset className="field">
+        <legend>Release date</legend>
+        <div className="dates">
+          <label>From<input name="dateFrom" type="date" value={query.dateFrom} aria-invalid={!!dateError} aria-describedby="date-help"
+            onChange={(event) => updateDate("dateFrom", event.target.value)} /></label>
+          <label>To<input name="dateTo" type="date" value={query.dateTo} aria-invalid={!!dateError} aria-describedby="date-help"
+            onChange={(event) => updateDate("dateTo", event.target.value)} /></label>
+        </div>
+        <p id="date-help" className={dateError ? "note error" : "note"}>
+          {dateError || "A date filter excludes movies with no known release date."}
+        </p>
+      </fieldset>
+
+      <div className="field signal-field">
+        <label htmlFor="weight">Signal balance</label>
+        <div className="slider-labels"><span>{100 - tagPercent}% Plot</span><span>{tagPercent}% Tags</span></div>
+        <input id="weight" type="range" min="0" max="1" step="0.05"
+          value={plotInactive ? 1 : query.tagWeight} disabled={plotInactive}
+          aria-valuetext={plotInactive ? "Tags only, plot inactive" : `${100 - tagPercent}% plot, ${tagPercent}% tags`}
+          aria-describedby="weight-help" onChange={(event) => patch({ tagWeight: Number(event.target.value) })} />
+        <p className="note" id="weight-help">{plotInactive
+          ? "Plot is inactive. Add a movie or describe a plot to adjust the balance."
+          : "Choose how much each similarity contributes to the ranking."}</p>
+      </div>
+    </div>
   );
 }
 
 export default function QueryPanel({
-  query,
-  setQuery,
-  onClearAll,
-  onSubmit,
-  loading,
-  backendErrors = {},
-  onClearBackendError,
+  query, setQuery, onClearAll, onSubmit, loading, backendErrors, onClearBackendError, movieOpen,
 }) {
-  const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true
-  );
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchResetKey, setSearchResetKey] = useState(0);
+  const [wide, setWide] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+  const [advancedKey, setAdvancedKey] = useState(0);
+  const filterButton = useRef(null);
+  const closeButton = useRef(null);
+  const showFilters = filtersOpen && (wide || !movieOpen);
+  const ready = canSubmit(query);
+  const plotError = backendErrors.plot_text || getPlotTextError(query.plotText);
+  const selectedMovie = (movie) => query.movies.some((item) => movieKey(item) === movieKey(movie));
+  const movieLimit = query.movies.length >= SELECTION_LIMITS.movies;
+  const activeCount = query.tags.length + query.genres.length + query.languages.length
+    + Number(!!query.dateFrom) + Number(!!query.dateTo)
+    + Number(query.tagWeight !== 0.5 && !!(query.movies.length || query.plotText.trim()));
 
   useEffect(() => {
-    const mql = window.matchMedia("(min-width: 1024px)");
-    const handler = (e) => setIsDesktop(e.matches);
-    mql.addEventListener("change", handler);
-    return () => mql.removeEventListener("change", handler);
+    const media = window.matchMedia("(min-width: 1200px)");
+    function update() {
+      setWide(media.matches);
+    }
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
   }, []);
 
-  const set = (patch) => setQuery((q) => ({ ...q, ...patch }));
+  useEffect(() => {
+    if (filtersOpen && wide) closeButton.current?.focus({ preventScroll: true });
+  }, [filtersOpen, wide]);
 
-  const plotText = query.plotText || "";
-  const charCount = plotText.length;
-  const collapsedPlot = plotText.trim().replace(/\s+/g, " ");
-  const inlinePlotError = getPlotTextError(plotText);
-  const backendPlotError = backendErrors.plot_text;
+  function setPlot(plotText) {
+    setQuery((current) => ({ ...current, plotText }));
+    onClearBackendError("plot_text");
+  }
 
-  const hasPlotQuery = query.movies.length > 0 || collapsedPlot.length > 0;
-  const noPlotQuery = !hasPlotQuery;
-  const tagPct = Math.round(query.tagWeight * 100);
-  const badRange = dateRangeInvalid(query);
+  function toggleMovie(movie) {
+    setQuery((current) => current.movies.some((item) => movieKey(item) === movieKey(movie))
+      ? { ...current, movies: current.movies.filter((item) => movieKey(item) !== movieKey(movie)) }
+      : addSelection(current, "movies", movie));
+  }
 
-  const activeFiltersCount =
-    (query.languages?.length || 0) +
-    (query.genres?.length || 0) +
-    (query.dateFrom ? 1 : 0) +
-    (query.dateTo ? 1 : 0);
+  function closeFilters() {
+    setFiltersOpen(false);
+    filterButton.current?.focus({ preventScroll: true });
+  }
+
+  function resetFilters() {
+    setQuery(resetAdvanced);
+    setAdvancedKey((value) => value + 1);
+    onClearBackendError();
+  }
+
+  const filterContents = (
+    <>
+      <div className="filter-heading">
+        <h2>Fine-tune discovery</h2>
+        <button ref={closeButton} type="button" className="icon-button" aria-label="Close filters" data-dialog-focus onClick={closeFilters}>×</button>
+      </div>
+      <div className="filter-body">
+        <p className="note filter-intro">Changes update your search as you go.</p>
+        <AdvancedFilters key={advancedKey} query={query} setQuery={setQuery}
+          backendErrors={backendErrors} onClearBackendError={onClearBackendError} />
+      </div>
+      <div className="filter-actions">
+        <button type="button" className="secondary" onClick={resetFilters}>Reset filters</button>
+        <button type="button" className="primary" onClick={closeFilters}>Done</button>
+      </div>
+    </>
+  );
 
   return (
-    <form
-      className="panel"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (canSubmit(query) && !loading) onSubmit();
-      }}
-    >
-      <div className="field">
-        <div className="field-header">
-          <label htmlFor="movie-search-input">Movies you like ({query.movies.length}/{SELECTION_LIMITS.movies})</label>
-          <button
-            type="button"
-            className="secondary panel-clear"
-            disabled={loading}
-            onClick={() => {
+    <section className={showFilters && wide ? "discovery-config with-filters" : "discovery-config"} aria-label="Search configuration">
+      <div className="search-column">
+        <form className="search-form" aria-labelledby="search-title" onSubmit={(event) => {
+          event.preventDefault();
+          if (ready && !loading) onSubmit();
+        }}>
+          <div className="search-heading">
+            <div><h2 id="search-title">Create your discovery</h2><p>Find movies by title, plot, or theme.</p></div>
+            <button type="button" className="text-button" disabled={loading} onClick={() => {
               onClearAll();
-              setSearchResetKey((key) => key + 1);
-            }}
-          >
-            Clear all
-          </button>
-        </div>
-        <AsyncCombobox
-          key={searchResetKey}
-          id="movie-search-input"
-          label="Search movies"
-          placeholder="Title or title and year, e.g. Up 2009"
-          minChars={2}
-          disabled={query.movies.length >= SELECTION_LIMITS.movies}
-          fetchOptions={searchMovies}
-          onSelect={(m) => setQuery((q) => addSelection(q, "movies", m))}
-          getKey={(m) => String(m.id)}
-          isSelected={(m) => query.movies.some((x) => x.id === m.id)}
-          renderOption={(m) => (
-            <div className="combo-option-content">
-              <MoviePoster
-                path={m.poster_path}
-                title={m.title}
-                size="w92"
-                className="thumb"
-                width={40}
-                height={60}
-              />
-              <div className="opt-text">
-                <span className="opt-title">{m.title}</span>
-                {movieYear(m) ? <span className="opt-meta">({movieYear(m)})</span> : null}
-              </div>
-            </div>
-          )}
-        />
-        <ChipList
-          items={query.movies}
-          getKey={(m) => String(m.id)}
-          getLabel={(m) => (movieYear(m) ? `${m.title} (${movieYear(m)})` : m.title)}
-          renderLabel={(m) => (
-            <>
-              <MoviePoster
-                path={m.poster_path}
-                title={m.title}
-                size="w92"
-                className="chip-poster"
-                width={24}
-                height={36}
-              />
-              <span className="chip-meta">
-                <span className="chip-title">{m.title}</span>
-                {movieYear(m) ? <span className="chip-year">({movieYear(m)})</span> : null}
-              </span>
-            </>
-          )}
-          onRemove={(m) => set({ movies: query.movies.filter((x) => x.id !== m.id) })}
-        />
-      </div>
-
-      <div className="field">
-        <div className="field-header">
-          <label htmlFor="plot-text">Describe the plot you want (optional)</label>
-          <span className={`char-counter ${charCount > 1000 ? "error" : ""}`}>
-            {charCount}/1000
-          </span>
-        </div>
-        <textarea
-          id="plot-text"
-          name="plotText"
-          rows={3}
-          placeholder="e.g. A retired detective is drawn into one last case when an enigmatic code surfaces..."
-          value={plotText}
-          onChange={(e) => {
-            set({ plotText: e.target.value });
-            if (backendPlotError && onClearBackendError) {
-              onClearBackendError("plot_text");
-            }
-          }}
-        />
-        {backendPlotError ? (
-          <p className="note error">{backendPlotError}</p>
-        ) : inlinePlotError ? (
-          <p className="note error">{inlinePlotError}</p>
-        ) : (
-          <p className="note">Minimum 30 characters when specified.</p>
-        )}
-      </div>
-
-      <div className="field">
-        <label htmlFor="tag-search-input">People, keywords and more ({query.tags.length}/{SELECTION_LIMITS.tags})</label>
-        <AsyncCombobox
-          key={searchResetKey}
-          id="tag-search-input"
-          label="Search tags"
-          placeholder="Director, cast, keyword, country"
-          minChars={3}
-          showEmptyMessage={false}
-          disabled={query.tags.length >= SELECTION_LIMITS.tags}
-          fetchOptions={searchTags}
-          onSelect={(t) => setQuery((q) => addSelection(q, "tags", t))}
-          getKey={tagKey}
-          isSelected={(t) => query.tags.some((x) => tagKey(x) === tagKey(t))}
-          renderOption={(t) => (
-            <>
-              <span className="opt-title">{tagName(t)}</span>
-              <span className="opt-badge">{TAG_LABELS[t.tag_type] ?? t.tag_type}</span>
-            </>
-          )}
-        />
-        <ChipList
-          items={query.tags}
-          getKey={tagKey}
-          getLabel={tagLabel}
-          onRemove={(t) => set({ tags: query.tags.filter((x) => tagKey(x) !== tagKey(t)) })}
-        />
-      </div>
-
-      <div className="divider" />
-
-      {/* Collapsible Filters Section for Tablet & Mobile (stays expanded on Desktop) */}
-      <details
-        className="filters-details"
-        open={isDesktop || mobileOpen}
-        onToggle={(e) => {
-          if (!isDesktop) {
-            setMobileOpen(e.currentTarget.open);
-          }
-        }}
-      >
-        <summary className="filters-summary">
-          <div className="filters-summary-left">
-            <span>Filters</span>
-            {activeFiltersCount > 0 && (
-              <span className="filters-badge" aria-label={`${activeFiltersCount} filters active`}>
-                {activeFiltersCount}
-              </span>
-            )}
+              setResetKey((value) => value + 1);
+              setAdvancedKey((value) => value + 1);
+            }}>Clear all</button>
           </div>
-          <div className="filters-summary-right">
-            <span className="note">Language, genres, dates</span>
-            <svg
-              className="filters-chevron"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                fillRule="evenodd"
-                d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </div>
-        </summary>
-        <div className="filters-content">
-          <p className="note">
-            Language, genre, and release dates are strict filters. People and keywords
-            influence similarity ranking rather than strictly excluding results.
-          </p>
-
           <div className="field">
-            <label htmlFor="lang-search-input">Original language ({query.languages.length}/{SELECTION_LIMITS.languages})</label>
-            <AsyncCombobox
-              key={searchResetKey}
-              id="lang-search-input"
-              label="Search original language"
-              placeholder="Search by name or code, e.g. tamil or ta"
-              fetchOptions={searchLanguages}
-              disabled={query.languages.length >= SELECTION_LIMITS.languages}
-              onSelect={(l) => setQuery((q) => addSelection(q, "languages", l.name))}
-              getKey={(l) => l.name}
-              isSelected={(l) => query.languages.includes(l.name)}
-              renderOption={(l) => (
-                <>
-                  <span className="opt-title">{languageName(l.name)}</span>
-                  <span className="opt-meta">{l.name}</span>
-                </>
-              )}
-            />
-            <ChipList
-              items={query.languages}
-              getKey={(code) => code}
-              getLabel={(code) => `${languageName(code)} (${code})`}
-              onRemove={(code) => set({ languages: query.languages.filter((c) => c !== code) })}
-            />
+            <label htmlFor="movie-search" id="movie-search-label">Movies you like <small>{query.movies.length}/{SELECTION_LIMITS.movies}</small></label>
+            <AsyncCombobox key={resetKey} id="movie-search" placeholder="Title or title and year (Inception 2010)"
+              disabled={movieLimit} fetchOptions={searchMovies} onSelect={(movie) => setQuery((current) => addSelection(current, "movies", movie))}
+              getKey={movieKey} isSelected={selectedMovie} renderOption={(movie) => (
+                <span className="combo-option-content">
+                  <MoviePoster path={movie.poster_path} title={movie.title} size="w92" className="thumb" width={32} height={48} />
+                  <span>{movieLabel(movie)}</span>
+                </span>
+              )} />
+            <ChipList items={query.movies} getKey={movieKey} getLabel={movieLabel} onRemove={toggleMovie} />
           </div>
-
-          <ToggleGroup
-            legend="Genres (any of)"
-            options={GENRES}
-            selected={query.genres}
-            limit={SELECTION_LIMITS.genres}
-            onToggle={(v) => setQuery((q) => q.genres.includes(v)
-              ? { ...q, genres: q.genres.filter((g) => g !== v) }
-              : addSelection(q, "genres", v))}
-          />
-
-          <fieldset className="field">
-            <legend>Release date</legend>
-            <div className="dates">
-              <label htmlFor="date-from">
-                <span>From</span>
-                <input
-                  id="date-from"
-                  name="dateFrom"
-                  type="date"
-                  value={query.dateFrom}
-                  onChange={(e) => set({ dateFrom: e.target.value })}
-                />
-              </label>
-              <label htmlFor="date-to">
-                <span>To</span>
-                <input
-                  id="date-to"
-                  name="dateTo"
-                  type="date"
-                  value={query.dateTo}
-                  onChange={(e) => set({ dateTo: e.target.value })}
-                />
-              </label>
+          <div className="field">
+            <div className="field-header"><label htmlFor="plot-text">Describe a plot <small>Optional</small></label><small>{query.plotText.length}/1000</small></div>
+            <textarea id="plot-text" rows={3} value={query.plotText} aria-describedby="plot-help"
+              aria-invalid={!!plotError} onChange={(event) => setPlot(event.target.value)}
+              placeholder="A retired detective takes one last case after a mysterious code resurfaces…" />
+            <p id="plot-help" className={plotError ? "note error" : "note"}>{plotError || "Use at least 30 characters when describing a plot."}</p>
+            <div className="plot-prompts" aria-label="Plot ideas">
+              {PLOT_PROMPTS.map(([label, prompt]) => (
+                <button key={label} type="button" aria-pressed={query.plotText === prompt}
+                  onClick={() => setPlot(prompt)} className="toggle">{label}</button>
+              ))}
             </div>
-            {badRange ? (
-              <p className="note error">The start date must be on or before the end date.</p>
-            ) : (
-              <p className="note">Movies with no release date are left out when you set a date.</p>
-            )}
-          </fieldset>
-        </div>
-      </details>
+          </div>
+          <div className="search-actions">
+            <button ref={filterButton} type="button" className="secondary" aria-expanded={showFilters}
+              aria-controls={showFilters ? "advanced-filters" : undefined} aria-haspopup={wide ? undefined : "dialog"}
+              onClick={() => setFiltersOpen((open) => !open)}>
+              <span aria-hidden="true">☷</span> Filters {activeCount > 0 && <span className="filter-count" aria-label={`${activeCount} active settings`}>{activeCount}</span>}
+            </button>
+            <button type="submit" className="primary" disabled={!ready || loading}>
+              {loading ? "Discovering…" : "Discover movies"} <span aria-hidden="true">→</span>
+            </button>
+          </div>
+          {!ready && !plotError && <p className={dateRangeInvalid(query) ? "note error search-hint" : "note search-hint"}>
+            {dateRangeInvalid(query) ? "Open Filters to correct the release date range." : "Add a movie, describe a plot, or choose tags in Filters."}
+          </p>}
+        </form>
 
-      <div className="divider" />
-
-      <div className="field">
-        <div className="field-header">
-          <label htmlFor="weight">Signal balance</label>
-          <span className="field-hint" aria-hidden="true">
-            {noPlotQuery
-              ? "Plot inactive"
-              : `${100 - tagPct}% Plot · ${tagPct}% Tags`}
-          </span>
-        </div>
-        <input
-          id="weight"
-          name="weight"
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          value={noPlotQuery ? 1 : query.tagWeight}
-          disabled={noPlotQuery}
-          aria-label="Balance between semantic plot and thematic tags"
-          aria-valuemin="0"
-          aria-valuemax="1"
-          aria-valuenow={noPlotQuery ? 1 : query.tagWeight}
-          aria-valuetext={
-            noPlotQuery
-              ? "Tags only"
-              : `${tagPct}% tags, ${100 - tagPct}% plot`
-          }
-          onChange={(e) => set({ tagWeight: Number(e.target.value) })}
-        />
-        <div className="slider-labels" aria-hidden="true">
-          <span>More Plot</span>
-          <span>More Tags</span>
-        </div>
-        <p className="note">
-          {noPlotQuery
-            ? (query.tags.length > 0
-                ? "Matching on tags only. Add a movie or describe a plot to enable plot matching."
-                : "Add a movie seed or plot description to balance plot vs. tags.")
-            : `${tagPct}% thematic tags, ${100 - tagPct}% semantic plot similarity.`}
-        </p>
+        <section className="popular-section" aria-labelledby="popular-title">
+          <div className="section-heading-row"><h2 id="popular-title">Popular starting points</h2><p>Select a movie to add it to your search.</p></div>
+          <ul className="popular-grid">
+            {FEATURED_MOVIES.map((movie) => {
+              const selected = selectedMovie(movie);
+              return (
+                <li key={movie.id}>
+                  <button className="popular-movie" type="button" onClick={() => toggleMovie(movie)} aria-pressed={selected}
+                    disabled={movieLimit && !selected}>
+                    <span className="popular-poster">
+                      <MoviePoster path={movie.poster_path} title={movie.title} size="w342" decorative />
+                      <span className="poster-action" aria-hidden="true">{selected ? "✓" : "+"}</span>
+                    </span>
+                    <strong>{movie.title}</strong><small>{movie.year}</small>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       </div>
-
-      {!canSubmit(query) && !badRange && !inlinePlotError && (
-        <p className="note">Add at least one movie, tag, or plot description to start.</p>
-      )}
-
-      <button className="primary" type="submit" disabled={!canSubmit(query) || loading}>
-        {loading ? "Finding movies…" : "Find movies"}
-      </button>
-    </form>
+      {showFilters && (wide ? (
+        <aside id="advanced-filters" className="filter-panel" aria-label="Advanced filters">{filterContents}</aside>
+      ) : (
+        <Modal className="filter-sheet" label="Fine-tune discovery" onClose={closeFilters}>
+          <div id="advanced-filters" className="sheet-content">{filterContents}</div>
+        </Modal>
+      ))}
+    </section>
   );
 }

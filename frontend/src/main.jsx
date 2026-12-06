@@ -1,21 +1,12 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
+import { StrictMode } from "react";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import App from "./App.jsx";
+import { resolveRoute } from "./routes";
 import "./styles.css";
 
-ReactDOM.createRoot(document.getElementById("root")).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+const root = document.getElementById("root");
+const initialPath = root.dataset.route ?? resolveRoute(location.pathname, location.hash).path;
+const app = <StrictMode><App initialPath={initialPath} /></StrictMode>;
 
-// Remove the boot loader once React has painted its first frame
-requestAnimationFrame(() =>
-  requestAnimationFrame(() => {
-    const loader = document.getElementById("boot-loader");
-    if (loader) {
-      loader.classList.add("hide");
-      setTimeout(() => loader.remove(), 300);
-    }
-  })
-);
+if (root.dataset.route) hydrateRoot(root, app);
+else createRoot(root).render(app);

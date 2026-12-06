@@ -1,219 +1,124 @@
-import { hasFilters } from "../query";
+import { languageName } from "../constants";
+import { TOP_N } from "../query";
+import { movieId } from "../useDiscovery";
 import MoviePoster from "./MoviePoster";
 import ScoreBar from "./ScoreBar";
 import Pagination from "./Pagination";
-import HeroExplore from "./HeroExplore";
 
-const tagName = (t) => (typeof t === "string" ? t : t?.name ?? "");
-
-function MovieCard({ movie, rank, explaining, onSelect }) {
-  const overlap = (movie.overlapping_tags ?? []).map(tagName).filter(Boolean);
-  const title = movie.movie?.title ?? movie.title ?? "Untitled";
-  const rawYear = movie.movie?.release_date ? movie.movie.release_date.slice(0, 4) : null;
-  const year = rawYear ?? movie.release_year ?? movie.year ?? movie.movie?.release_year;
-  const posterPath = movie.movie?.poster_path ?? movie.poster_path;
-
-  function handleClick(e) {
-    if (e.target.closest("details") || e.target.closest("button")) {
-      return;
-    }
-    onSelect?.(movie);
-  }
-
-  function handleKeyDown(e) {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      onSelect?.(movie);
-    }
-  }
+function MovieCard({ item, rank, index, explaining, onSelect }) {
+  const overlap = (item.overlapping_tags ?? []).map((tag) => typeof tag === "string" ? tag : tag?.name).filter(Boolean);
+  const movie = item.movie ?? item;
+  const id = movieId(item);
+  const title = movie.title || "Untitled movie";
+  const year = movie.release_date?.slice(0, 4) || movie.release_year || item.release_year || movie.year;
+  const genre = movie.genres?.[0];
 
   return (
-    <li
-      className="card card-clickable"
-      tabIndex={0}
-      role="button"
-      onClick={handleClick}
-      onKeyDown={handleKeyDown}
-      aria-label={`View details for ${title}`}
-    >
-      <MoviePoster path={posterPath} title={title} />
+    <li className="movie-card" style={{ "--reveal-delay": `${Math.min(index * 35, 280)}ms` }}>
+      <div className="result-poster">
+        <MoviePoster path={movie.poster_path ?? item.poster_path} title={title} size="w342" />
+        <span className="rank" aria-label={`Rank ${rank}`}>{rank}</span>
+      </div>
       <div className="card-body">
-        <div className="card-head">
-          <div className="card-title-group">
-            <span className="rank">{rank}</span>
-            <h3 className="card-title-link">{title}</h3>
-            {year ? <span className="year">({year})</span> : null}
-          </div>
-          {typeof movie.final_score === "number" && (
-            <span className="final">{movie.final_score.toFixed(2)}</span>
-          )}
-        </div>
+        <h3>{id ? (
+          <a href={`/movie/${encodeURIComponent(id)}`} onClick={(event) => onSelect(event, id)}>{title}</a>
+        ) : title}</h3>
+        {(year || genre) && <p className="movie-meta">{[year, genre].filter(Boolean).join(" · ")}</p>}
+        {Number.isFinite(item.final_score) && <p className="combined-score"><strong>{item.final_score.toFixed(2)}</strong> Combined score</p>}
         <div className="scores">
-          <ScoreBar label="Tags" value={movie.tag_score} kind="tag" />
-          <ScoreBar label="Plot" value={movie.plot_score} kind="plot" />
+          <ScoreBar label="Plot" value={item.plot_score} kind="plot" />
+          <ScoreBar label="Tags" value={item.tag_score} kind="tag" />
         </div>
-        {movie.explanation
-          ? <p className="explanation">{movie.explanation}</p>
-          : explaining ? <div className="sk sk-text" /> : null}
-        {overlap.length > 0 && (
-          <details onClick={(e) => e.stopPropagation()}>
-            <summary>Shared tags ({overlap.length})</summary>
-            <p className="overlap">{overlap.join(", ")}</p>
-          </details>
-        )}
-        <div className="card-action-bar">
-          <span className="card-action-text">
-            View details &amp; plot <span aria-hidden="true">&rarr;</span>
-          </span>
-        </div>
+        {item.explanation ? (
+          <details className="card-disclosure"><summary>Why this movie?</summary><p>{item.explanation}</p></details>
+        ) : explaining ? <div className="sk sk-line" aria-hidden="true" /> : null}
+        {overlap.length > 0 && <details className="card-disclosure"><summary>Shared tags ({overlap.length})</summary><p>{overlap.join(", ")}</p></details>}
       </div>
     </li>
   );
 }
 
+function SessionSummary({ body, query }) {
+  if (!body) return null;
+  const tags = (body.tags ?? []).map((tag) => tag.name);
+  const filters = [
+    ...(body.original_language ?? []).map(languageName),
+    ...(body.genres ?? []),
+    body.date_from && `From ${body.date_from}`,
+    body.date_to && `Through ${body.date_to}`,
+  ].filter(Boolean);
+  const tagPercent = Math.round(body.tag_weight * 100);
+  const anchors = query?.movies.map((movie) => movie.title);
+  return (
+    <div className="session-summary">
+      {!!anchors?.length && <p><strong>Starting movies</strong> {anchors.join(", ")}</p>}
+      {body.plot_text && <p><strong>Plot</strong> {body.plot_text.length > 140 ? `${body.plot_text.slice(0, 137)}…` : body.plot_text}</p>}
+      {!!tags.length && <p><strong>Tags</strong> {tags.join(", ")}</p>}
+      {!!filters.length && <p><strong>Filters</strong> {filters.join(" · ")}</p>}
+      <p><strong>Signal balance</strong> <span className="plot-text">{100 - tagPercent}% Plot</span> <span className="tag-text">{tagPercent}% Tags</span></p>
+    </div>
+  );
+}
+
 function Skeleton() {
   return (
-    <ul className="cards" aria-busy="true" aria-label="Loading recommendations">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <li key={i} className="card skeleton">
-          <div className="sk sk-poster" />
-          <div className="card-body">
-            <div className="sk sk-title" />
-            <div className="sk sk-bar" />
-            <div className="sk sk-bar short" />
-            <div className="sk sk-text" />
-          </div>
+    <ul className="result-grid" aria-hidden="true">
+      {Array.from({ length: 4 }, (_, index) => (
+        <li key={index} className="movie-card">
+          <div className="sk sk-poster" /><div className="card-body"><div className="sk sk-line" /><div className="sk sk-line" /></div>
         </li>
       ))}
     </ul>
   );
 }
 
-export default function Results({
-  state,
-  query,
-  setQuery,
-  onSubmit,
-  loading,
-  onClearResults,
-  onClearFilters,
-  onRetry,
-  onSelectMovie,
-  onPageChange,
-}) {
-  const { status, error, pages, page, total, pageLoading, explaining } = state;
-  const items = pages?.[page] ?? [];
-  const totalPages = Math.ceil((total || 0) / 20);
-
-  if (status === "idle") {
-    if (setQuery) {
-      return (
-        <HeroExplore
-          query={query}
-          setQuery={setQuery}
-          onSubmit={onSubmit}
-          loading={loading}
-        />
-      );
-    }
-    return (
-      <div className="empty">
-        <h2>Find something you have not seen</h2>
-        <p>
-          Pick a few movies you like, or search for a director, actor or keyword. Then choose how
-          much plot and tags should count.
-        </p>
-      </div>
-    );
-  }
-
-  if (status === "loading") return <Skeleton />;
-
-  if (status === "error") {
-    return (
-      <div className="empty error-box" role="alert">
-        <h2>Could not get recommendations</h2>
-        <p>{error}</p>
-        <button type="button" className="secondary" onClick={onRetry}>
-          Try again
-        </button>
-      </div>
-    );
-  }
-
-  if (total === 0) {
-    return (
-      <div className="empty">
-        <h2>No movies match</h2>
-        <p>
-          {hasFilters(query)
-            ? "Your filters left nothing to rank. Widen the date range or remove a language or genre."
-            : "Nothing came back. Try different movies or tags."}
-        </p>
-        <div style={{ display: "flex", gap: "8px", justifyContent: "center", marginTop: "12px", flexWrap: "wrap" }}>
-          {hasFilters(query) && (
-            <button type="button" className="secondary" onClick={onClearFilters}>
-              Clear filters
-            </button>
-          )}
-          {onClearResults && (
-            <button type="button" className="secondary" onClick={onClearResults}>
-              Clean results
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
+export default function Results({ state, sectionRef, onEdit, onRetry, onClearResults, onClearStrictFilters, onSelectMovie, onPageChange }) {
+  const { status, page, pages, total, body, submittedQuery, pageLoading, pageError } = state;
+  if (status === "idle") return null;
+  const waiting = status === "loading" || pageLoading;
+  const strict = body?.original_language?.length || body?.genres?.length || body?.date_from || body?.date_to;
 
   return (
-    <>
+    <section ref={sectionRef} className="results" tabIndex={-1} aria-labelledby="results-title">
       <div className="results-header">
-        <h2 className="results-title">
-          <span className="results-count-badge">{total}</span>
-          <span>recommendations</span>
-          <span className="results-page-badge">Page {page} of {totalPages}</span>
-        </h2>
-        {onClearResults && (
-          <button
-            type="button"
-            className="clean-results-btn"
-            onClick={onClearResults}
-            aria-label="Clean results and return to explore"
-            title="Clean results and return to explore"
-          >
-            <svg
-              className="clean-icon"
-              viewBox="0 0 20 20"
-              width="14"
-              height="14"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                fillRule="evenodd"
-                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <span>Clean results</span>
-          </button>
-        )}
+        <h2 id="results-title">{status === "done" && total > 0 ? `${total} recommendations` : "Recommendations"}</h2>
+        <div className="button-row">
+          <button type="button" className="secondary" onClick={onEdit}>Edit search</button>
+          <button type="button" className="text-button" onClick={onClearResults}>{status === "loading" ? "Cancel search" : "Clear results"}</button>
+        </div>
       </div>
-      {pageLoading ? <Skeleton /> : (
-        <ul className="cards">
-          {items.map((m, i) => (
-            <MovieCard
-              key={m.movie_id}
-              movie={m}
-              rank={(page - 1) * 20 + i + 1}
-              explaining={explaining?.[page]}
-              onSelect={onSelectMovie}
-            />
-          ))}
-        </ul>
+      <SessionSummary body={body} query={submittedQuery} />
+      {state.warnings?.map((warning) => <p key={warning} className="notice">{warning}</p>)}
+      <p className={waiting ? "loading-label" : "sr-only"} role="status">
+        {status === "loading" ? <><span className="lens-loader" aria-hidden="true" />Discovering your next movie…</>
+          : pageLoading ? "Loading recommendations…" : status === "done" && !pageError ? `${total} recommendations. ${total ? `Page ${page} of ${Math.ceil(total / TOP_N)}.` : ""}` : ""}
+      </p>
+      {waiting ? <Skeleton /> : null}
+      {status === "error" || pageError ? (
+        <div className="notice error-box" role="alert">
+          <h3>{pageError ? "Could not load this page" : "Could not get recommendations"}</h3>
+          <p>{pageError || state.error}</p>
+          <button type="button" className="secondary" onClick={pageError ? () => onPageChange(page) : onRetry}>Try again</button>
+        </div>
+      ) : null}
+      {status === "done" && !total && (
+        <div className="notice">
+          <h3>No movies match</h3>
+          <p>{strict ? "Try a wider date range or remove a language or genre." : "Try a different movie, plot description, or tag."}</p>
+          {strict ? <button type="button" className="secondary" onClick={onClearStrictFilters}>Clear strict filters</button> : null}
+        </div>
       )}
-      <Pagination page={page} totalPages={totalPages} onChange={onPageChange} disabled={pageLoading} />
-    </>
+      {status === "done" && total > 0 && (
+        <>
+          {!waiting && !pageError && <ul key={page} className="result-grid">
+            {(pages[page] ?? []).map((item, index) => (
+              <MovieCard key={movieId(item) ?? index} item={item} index={index} rank={(page - 1) * TOP_N + index + 1}
+                explaining={state.explaining[page]} onSelect={onSelectMovie} />
+            ))}
+          </ul>}
+          <Pagination page={page} totalPages={Math.ceil(total / TOP_N)} onChange={onPageChange} disabled={pageLoading} />
+        </>
+      )}
+    </section>
   );
 }

@@ -1,15 +1,15 @@
 export default function HeroBanner() {
   return (
-    <div className="hero-banner">
-      <div className="hero-banner-bg" aria-hidden="true" />
-      <div className="hero-banner-overlay" />
-      <div className="hero-banner-content">
-        <p className="hero-kicker">Dual-Signal Cinema Intelligence</p>
-        <h2 className="hero-headline">Discover Movies You&apos;ll Truly Love</h2>
-        <p className="hero-subheading">
-          Pick a movie you like or describe a story you want to see. DualLens compares <strong>movie plots</strong> and <strong>tags like genres and keywords</strong> to find similar movies.
-        </p>
+    <section className="hero-banner" aria-labelledby="discovery-title">
+      <picture className="hero-art">
+        <source media="(max-width: 640px)" srcSet="/images/hero-mobile.webp" />
+        <img src="/images/hero.webp" width="1440" height="960" alt="" fetchPriority="high" />
+      </picture>
+      <div className="hero-content">
+        <p className="hero-kicker"><span aria-hidden="true" />Two signals. Infinite stories.</p>
+        <h1 id="discovery-title">Discover similar movies <em>you’ll love.</em></h1>
+        <p className="hero-description">Start with a film you love, a story you want to see, or the themes you keep coming back to.</p>
       </div>
-    </div>
+    </section>
   );
 }

@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import {
+  addSelection, buildRequest, canSubmit, INITIAL_QUERY, SELECTION_LIMITS,
+} from "../src/query.js";
+import { getMetadata, ORIGIN, PUBLIC_PAGES, resolveRoute } from "../src/routes.js";
+
+const plot = "A detective follows a trail of clues into a city built beneath the sea.";
+
+test("the homepage sends the established recommendation payloads", () => {
+  const director = [{ tag_type: "director", name: "Christopher Nolan" }];
+  const movies = [{ id: 16254 }];
+  assert.deepEqual(buildRequest({ ...INITIAL_QUERY, movies }), { tag_weight: 0.5, top_n: 20, movie_ids: [16254] });
+  assert.deepEqual(buildRequest({ ...INITIAL_QUERY, plotText: plot }), { tag_weight: 0.5, top_n: 20, plot_text: plot });
+  assert.deepEqual(buildRequest({ ...INITIAL_QUERY, tags: director, tagWeight: 0 }), {
+    tag_weight: 1, top_n: 20, tags: director,
+  });
+  const combined = {
+    ...INITIAL_QUERY, movies, plotText: '   ' + plot.replace('a trail', 'a     trail') + '  ',
+    tags: director, tagWeight: 0, genres: ["Drama", "Mystery"], languages: ["en"],
+    dateFrom: "2020-01-01", dateTo: "2020-01-01",
+  };
+  assert.equal(canSubmit(combined), true);
+  assert.deepEqual(buildRequest(combined), {
+    tag_weight: 0, top_n: 20, movie_ids: [16254], plot_text: plot, tags: director,
+    genres: ["Drama", "Mystery"], original_language: ["en"], date_from: "2020-01-01", date_to: "2020-01-01",
+  });
+  assert.equal(buildRequest({ ...combined, tagWeight: 1 }).tag_weight, 1);
+});
+
+test("plot bounds, dates, eligible inputs and all four selection limits are preserved", () => {
+  assert.equal(canSubmit(INITIAL_QUERY), false);
+  assert.equal(canSubmit({ ...INITIAL_QUERY, languages: ["en"] }), false);
+  assert.equal(canSubmit({ ...INITIAL_QUERY, tags: [{ tag_type: "keywords", name: "dream" }] }), true);
+  assert.equal(canSubmit({ ...INITIAL_QUERY, plotText: "x".repeat(29) }), false);
+  assert.equal(canSubmit({ ...INITIAL_QUERY, plotText: "x".repeat(30) }), true);
+  assert.equal(canSubmit({ ...INITIAL_QUERY, plotText: "x".repeat(1000) }), true);
+  assert.equal(canSubmit({ ...INITIAL_QUERY, plotText: "x".repeat(1001) }), false);
+  assert.equal(canSubmit({ ...INITIAL_QUERY, plotText: plot, dateFrom: "2000-02-29", dateTo: "2000-01-01" }), false);
+  for (const [field, limit] of Object.entries(SELECTION_LIMITS)) {
+    const full = { ...INITIAL_QUERY, plotText: plot, [field]: Array.from({ length: limit }, (_, i) => i) };
+    assert.equal(canSubmit(full), true);
+    assert.equal(addSelection(full, field, "extra"), full);
+    assert.equal(canSubmit({ ...full, [field]: [...full[field], "extra"] }), false);
+  }
+});
+
+test("routes resolve both legacy movie links and all canonical public paths", () => {
+  assert.deepEqual(resolveRoute("/movie/123"), { path: "/movie", movieId: "123" });
+  assert.deepEqual(resolveRoute("/", "#/movie/123"), { path: "/movie", movieId: "123" });
+  assert.deepEqual(resolveRoute("/", "#movie/123"), { path: "/movie", movieId: "123" });
+  assert.equal(resolveRoute("/movie/missing/extra").path, "/404");
+  assert.equal(resolveRoute("/missing").path, "/404");
+  for (const route of Object.keys(PUBLIC_PAGES)) {
+    assert.equal(resolveRoute(route + "/").path, route);
+    assert.equal(getMetadata(route).canonical, ORIGIN + route);
+  }
+});
+
+test("production artifacts expose only canonical public pages to crawlers", async () => {
+  const dist = new URL("../dist/", import.meta.url);
+  const read = (file) => readFile(new URL(file, dist), "utf8");
+  const sitemap = await read("sitemap.xml");
+  const titles = new Set();
+  assert.deepEqual([...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((entry) => entry[1]), Object.keys(PUBLIC_PAGES).map((path) => ORIGIN + path));
+  for (const path of Object.keys(PUBLIC_PAGES)) {
+    const html = await read(path === "/" ? "index.html" : path.slice(1) + ".html");
+    titles.add(html.match(/<title>(.*?)<\/title>/)[1]);
+    assert.ok(html.includes(`rel="canonical" href="${ORIGIN + path}"`));
+    assert.match(html, /name="robots" content="index, follow"/);
+    assert.match(html, /<main id="main-content"/);
+    assert.equal([...html.matchAll(/<h1[ >]/g)].length, 1);
+    assert.match(html, /name="description"/);
+    assert.match(html, /property="og:title"/);
+    assert.match(html, /name="twitter:card"/);
+    assert.match(html, /googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/);
+    assert.doesNotMatch(html, /boot-loader/);
+  }
+  assert.equal(titles.size, Object.keys(PUBLIC_PAGES).length);
+  for (const file of ["404.html", "movie-shell.html"]) {
+    const html = await read(file);
+    assert.match(html, /name="robots" content="noindex, follow"/);
+    assert.doesNotMatch(html, /rel="canonical"/);
+  }
+  const html = await read("index.html");
+  const schema = JSON.parse(html.match(/<script id="duallens-schema" type="application\/ld\+json">(.*?)<\/script>/)[1]);
+  assert.deepEqual(schema["@graph"].map((item) => item["@type"]), ["WebSite", "WebApplication"]);
+  assert.match(await read("robots.txt"), /Sitemap: https:\/\/duallens-movies\.app\/sitemap\.xml/);
+  assert.equal(await read("ads.txt"), await readFile(new URL("../public/ads.txt", import.meta.url), "utf8"));
+});
