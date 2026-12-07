@@ -597,16 +597,74 @@ dialog::backdrop { background: var(--overlay); animation: fade-in 230ms; }
 .discovery-guide > .text-link { width: fit-content; margin-bottom: 14px; }
 .discovery-guide summary { padding: 11px 14px; cursor: pointer; font-weight: 650; }
 .discovery-guide details p { padding: 0 14px 14px; }
-.public-page { padding-block: clamp(32px, 8vw, 88px); }
-.public-page article { max-width: 720px; }
+.public-page { padding-block: clamp(22px, 5vw, 62px); }
+.public-document, .policy-document { margin-inline: auto; }
+.public-document { max-width: 1120px; }
+.policy-document { max-width: 720px; }
 .public-page h1 { font-size: clamp(2rem, 6vw, 4rem); margin-bottom: 18px; }
-.public-page h2 { margin-block: 26px 7px; }
 .public-page p { color: var(--muted); margin-bottom: 12px; }
-.public-page .page-lead { color: var(--text); font-size: 1.2rem; }
-.public-page .policy-note { color: var(--plot); font-weight: 650; }
-.method-flow { list-style-position: inside; padding: 0; display: grid; gap: 8px; margin-block: 20px; }
-.method-flow li { padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.public-page .page-lead { color: var(--text); font-size: clamp(1rem, 2vw, 1.2rem); }
+.public-intro {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(22px, 5vw, 52px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(ellipse at 100% 10%, color-mix(in srgb, var(--tag) 15%, transparent), transparent 66%),
+    radial-gradient(ellipse at 78% 100%, color-mix(in srgb, var(--plot) 23%, transparent), transparent 63%),
+    var(--surface);
+}
+.public-intro::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 48% 10% auto auto;
+  width: clamp(130px, 22vw, 266px);
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  border: 1px solid color-mix(in srgb, var(--tag) 44%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 13px color-mix(in srgb, var(--plot) 16%, transparent),
+    inset 0 0 40px color-mix(in srgb, var(--tag) 14%, transparent);
+  pointer-events: none;
+}
+.public-intro .page-lead { max-width: 51ch; margin-bottom: 18px; }
+.public-section { display: grid; gap: 12px; min-width: 0; }
+.public-document > .public-section, .method-layout { margin-top: clamp(24px, 5vw, 42px); }
+.public-section > .text-link { justify-self: start; }
+.public-card-grid, .method-layout { display: grid; gap: 14px; }
+.public-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.method-layout { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+.public-card, .policy-contents, .method-flow li {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.public-card h3 + p, .method-flow p { margin-top: 5px; }
+.public-card p:last-child, .method-flow p:last-child { margin-bottom: 0; }
+.public-card h3:not(:first-child) { margin-top: 18px; }
+.tmdb-credit { display: inline-flex; align-items: center; min-height: 44px; }
+.method-flow {
+  list-style-position: outside;
+  padding-inline-start: 1.65rem;
+  display: grid;
+  gap: 8px;
+}
 .method-flow li::marker { color: var(--plot); font-weight: 700; }
+.policy-heading { margin-bottom: 20px; }
+.public-page .policy-date { font-size: .88rem; }
+.policy-contents h2 { margin-bottom: 6px; font-size: 1.08rem; }
+.policy-contents ul { padding-inline-start: 1.15rem; }
+.policy-contents a { display: inline-flex; align-items: center; min-height: 44px; }
+.policy-section { margin-top: 26px; }
+.policy-section h2 { margin-bottom: 9px; scroll-margin-top: 20px; }
+.policy-section a { overflow-wrap: anywhere; }
+.policy-data { display: grid; gap: 12px; }
+.policy-data dt { font-weight: 650; }
+.policy-data dd { margin: 2px 0 0; color: var(--muted); }
 
 .site-footer {
   border-top: 1px solid var(--border);
@@ -673,6 +731,8 @@ dialog::backdrop { background: var(--overlay); animation: fade-in 230ms; }
   .popular-grid, .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .popular-grid li:nth-child(n+5) { margin-top: 4px; }
   .signal-grid { grid-template-columns: 1fr; }
+  .public-card-grid, .method-layout { grid-template-columns: minmax(0, 1fr); }
+  .public-intro::after { right: -20px; opacity: .54; }
   .movie-sheet { border-radius: 0; }
   .toggle, .chip button { min-height: 44px; }
 }

@@ -23,7 +23,7 @@
 
 - Retain React and Vite and use native browser navigation, dialog and animation primitives. Keep the recommendation API and backend infrastructure intact.
 - Start with filters closed. Advanced fields update the shared query immediately. On mobile, Done returns to the form and Escape restores focus. Reset advanced fields independently of Clear all.
-- Keep About and How it works distinct. Keep draft policy pages directly accessible with owner review required before release. Optional acquisition pages and a separate contact route depend on a distinct content or verified channel need.
+- Keep About and How it works distinct. Render Privacy and Terms as directly accessible pages that list the project team, public contact email, and effective date. Optional acquisition pages and a separate contact route depend on a distinct content or verified channel need.
 - Production publishing, merges, cloud settings and search-engine submissions require owner approval. Real backend/data parity, consent configuration and indexing checks depend on the corresponding environments or access.
 
 ## Implemented components and decisions

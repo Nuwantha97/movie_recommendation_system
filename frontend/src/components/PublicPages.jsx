@@ -1,21 +1,31 @@
 import { REPOSITORY } from "../routes";
 
+const LICENSE = REPOSITORY + "/blob/main/LICENSE";
+const TMDB = "https://www.themoviedb.org";
+const POLICY_EMAIL = "nuwanthasajeewa@gmail.com";
+
+function SignalCards() {
+  return (
+    <div className="signal-grid">
+      <article className="signal-card plot">
+        <span className="signal-mark" aria-hidden="true">◈</span>
+        <h3>Plot similarity</h3>
+        <p>Describe a story or pick a favorite film. DualLens compares the meaning of plot descriptions to find related stories.</p>
+      </article>
+      <article className="signal-card tag">
+        <span className="signal-mark" aria-hidden="true">#</span>
+        <h3>Thematic tags</h3>
+        <p>Find connections through genres, keywords, cast, and directors. Choose the tags you want to carry into your next pick.</p>
+      </article>
+    </div>
+  );
+}
+
 export function DiscoveryGuide({ onNavigate }) {
   return (
     <section className="discovery-guide" aria-labelledby="guide-title">
       <h2 id="guide-title">How DualLens recommendations work</h2>
-      <div className="signal-grid">
-        <article className="signal-card plot">
-          <span className="signal-mark" aria-hidden="true">◈</span>
-          <h3>Plot similarity</h3>
-          <p>Describe a story or pick a favorite film. DualLens compares the meaning of plot descriptions to find related stories.</p>
-        </article>
-        <article className="signal-card tag">
-          <span className="signal-mark" aria-hidden="true">#</span>
-          <h3>Thematic tags</h3>
-          <p>Find connections through genres, keywords, cast, and directors. Choose the tags you want to carry into your next pick.</p>
-        </article>
-      </div>
+      <SignalCards />
       <a className="text-link" href="/how-it-works" onClick={onNavigate}>Explore the recommendation engine <span aria-hidden="true">→</span></a>
       <h2>Frequently asked questions</h2>
       <details><summary>Can I find movies by plot alone?</summary><p>Yes. Enter a plot description of at least 30 characters. You can also start with a favorite movie or a tag.</p></details>
@@ -25,17 +35,48 @@ export function DiscoveryGuide({ onNavigate }) {
   );
 }
 
+function PublicIntro({ title, children, onNavigate }) {
+  return (
+    <header className="public-intro">
+      <h1>{title}</h1>
+      <p className="page-lead">{children}</p>
+      <a className="button primary" href="/" onClick={onNavigate}>
+        Start discovering <span aria-hidden="true">→</span>
+      </a>
+    </header>
+  );
+}
+
 function About({ onNavigate }) {
   return (
     <>
-      <h1>About DualLens</h1>
-      <p className="page-lead">A movie discovery tool for the nights when you know the kind of film you want, but haven’t found the title yet.</p>
-      <h2>Two ways to find a connection</h2>
-      <p>Favorite movies can share a story premise, a director, a genre, or a few specific themes. DualLens compares plot descriptions and thematic tags so you can choose which connections matter to you.</p>
-      <a className="text-link" href="/how-it-works" onClick={onNavigate}>How recommendations work →</a>
-      <h2>Project and data credits</h2>
-      <p>View the project source, documentation, and contributors in the <a href={REPOSITORY}>DualLens GitHub repository</a>.</p>
-      <p>The movie catalog combines TMDB data with other movie datasets sourced through Kaggle. Movie posters are served by <a href="https://www.themoviedb.org">The Movie Database (TMDB)</a>. DualLens is not endorsed or certified by TMDB.</p>
+      <PublicIntro title="About DualLens" onNavigate={onNavigate}>
+        Find your next movie from a film you love, a story you want to see, or a theme you keep coming back to.
+      </PublicIntro>
+
+      <section className="public-section" aria-labelledby="about-signals">
+        <h2 id="about-signals">Two ways to find a connection</h2>
+        <SignalCards />
+        <a className="text-link" href="/how-it-works" onClick={onNavigate}>See how recommendations work <span aria-hidden="true">→</span></a>
+      </section>
+
+      <section className="public-section" aria-labelledby="credits-title">
+        <h2 id="credits-title">Project and data credits</h2>
+        <div className="public-card-grid">
+          <section className="public-card">
+            <h3>DualLens project</h3>
+            <p>Find the source code, documentation, and contributors in the <a href={REPOSITORY}>DualLens GitHub repository</a>. The <a href={LICENSE}>MIT License</a> covers the project code.</p>
+          </section>
+          <section className="public-card">
+            <h3>Movie catalog and posters</h3>
+            <a className="tmdb-credit" href={TMDB}>
+              <img src="/tmdb-logo.svg" alt="The Movie Database (TMDB)" width="84" height="11" />
+            </a>
+            <p>The catalog combines a TMDB movie-data snapshot with other movie datasets sourced through Kaggle. DualLens uses TMDB’s image service to fetch movie posters.</p>
+            <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+          </section>
+        </div>
+      </section>
     </>
   );
 }
@@ -43,65 +84,197 @@ function About({ onNavigate }) {
 function Method({ onNavigate }) {
   return (
     <>
-      <h1>How DualLens works</h1>
-      <p className="page-lead">Start with favorite movies, a plot description, thematic tags, or a combination of the three.</p>
-      <ol className="method-flow" aria-label="Recommendation flow">
-        <li>Choose movies, describe a plot, or add tags.</li>
-        <li>Build the available plot and thematic tag signals.</li>
-        <li>Apply language, genre, and release date filters to eligible candidates.</li>
-        <li>Rank the candidates by weighted similarity.</li>
-      </ol>
-      <h2>Plot and tag similarity</h2>
-      <p>The plot signal compares vector representations of catalog synopses and your description or selected movies. The tag signal compares catalog features such as cast, directors, genres, and keywords. A tag-only search uses the tag signal.</p>
-      <h2>Filters and signal balance</h2>
-      <p>Within each filter, multiple genres or languages match any selected value. Different filter groups must all match. Date boundaries are inclusive, and a date filter excludes movies without a known release date. The signal balance controls how much each available similarity contributes to ranking.</p>
-      <h2>Understanding the results</h2>
-      <p>The score measures similarity on a scale from 0 to 1. Catalog gaps can leave a component score unavailable. The score cannot predict whether you’ll enjoy a film. When available, generated explanations summarize the matches and can contain errors.</p>
-      <a className="text-link" href="/" onClick={onNavigate}>Start discovering movies →</a>
+      <PublicIntro title="How DualLens works" onNavigate={onNavigate}>
+        Start with a favorite movie, a plot description, or a tag. Choose what matters most and see which films share those qualities.
+      </PublicIntro>
+
+      <div className="method-layout">
+        <section className="public-section" aria-labelledby="example-title">
+          <h2 id="example-title">An example search</h2>
+          <ol className="method-flow">
+            <li>
+              <div>
+                <h3>Choose a movie or describe a plot</h3>
+                <p>Add <em>Inception</em> (2010), then describe a heist that takes place inside several layers of dreams. DualLens compares the meaning of the story with movie plots in the catalog.</p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <h3>Add a tag</h3>
+                <p>Add Christopher Nolan as a director tag. This influences the tag similarity score. Films by other directors can still appear.</p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <h3>Set filters</h3>
+                <p>Set original language to English, genre to Science Fiction, and the starting release date to January 1, 2000. Only films satisfying those filters are eligible.</p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <h3>Choose a signal balance</h3>
+                <p>Try <strong className="plot-text">70% plot</strong> and <strong className="tag-text">30% tags</strong> to put more weight on the story as DualLens ranks eligible films.</p>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <section className="public-section" aria-labelledby="results-guide-title">
+          <h2 id="results-guide-title">Read the results</h2>
+          <div className="public-card">
+            <h3>Match scores</h3>
+            <p>The combined score ranges from 0 to 1. It reflects weighted plot and tag similarity. A missing component can be shown as unavailable, and the score cannot predict how much you’ll enjoy a film.</p>
+            <h3>Tags and filters</h3>
+            <p>With a tag-only search, plot matching is inactive. Within genre or language, any selected value can match. Each filter group must match, and a release date filter excludes films with no known date.</p>
+            <h3>Generated explanations</h3>
+            <p>Google Gemini can write a short explanation after DualLens has ranked the movies. Explanations can be incomplete or inaccurate.</p>
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function PolicyDocument({ title, summary, sections }) {
+  return (
+    <>
+      <header className="policy-heading">
+        <h1>{title}</h1>
+        <p className="page-lead">{summary}</p>
+        <p className="policy-date">Effective <time dateTime="2026-11-22">November 22, 2026</time></p>
+      </header>
+      <nav className="policy-contents" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          {sections.map(({ id, title }) => <li key={id}><a href={`#${id}`}>{title}</a></li>)}
+          <li><a href="#policy-contact">Contact</a></li>
+        </ul>
+      </nav>
+      {sections.map(({ id, title, content }) => (
+        <section className="policy-section" key={id} aria-labelledby={id}>
+          <h2 id={id} tabIndex={-1}>{title}</h2>
+          {content}
+        </section>
+      ))}
+      <section className="policy-section" aria-labelledby="policy-contact">
+        <h2 id="policy-contact" tabIndex={-1}>Contact</h2>
+        <p>The <a href={REPOSITORY}>DualLens project team on GitHub</a> maintains this site. For privacy requests and questions about DualLens, email <a href={`mailto:${POLICY_EMAIL}`}>{POLICY_EMAIL}</a>.</p>
+      </section>
     </>
   );
 }
 
 function Privacy() {
   return (
-    <>
-      <h1>Privacy policy</h1>
-      <p className="policy-note">Draft for owner review.</p>
-      <h2>Discovery requests</h2>
-      <p>DualLens sends movie and tag lookups and your selected movies, plot description, tags, filters, and signal weights to its API. Please avoid including personal or sensitive information in a plot description. The API maintains a bounded in-memory ranking and explanation cache with a 15-minute sliding expiration.</p>
-      <h2>Storage in your browser</h2>
-      <p>DualLens stores your theme preference locally and uses session storage for recent recommendations, their search configuration, and movie details. Session storage allows these results to survive a refresh within the same tab. You can remove stored site data through your browser.</p>
-      <h2>Service providers and advertising</h2>
-      <p>Your browser requests movie posters from TMDB’s image service. When DualLens requests an explanation, it sends information such as selected titles, synopsis excerpts, overlapping tags, similarity scores, and any supplied plot description to Google Gemini. DualLens also loads Google AdSense. Google may use cookies or similar technologies depending on the applicable settings and consent.</p>
-      <p>See <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from partner sites</a> and the <a href="https://www.themoviedb.org/privacy-policy">TMDB privacy policy</a>.</p>
-      <h2>Items for owner review</h2>
-      <p>Confirm the responsible operator, privacy contact and rights process, infrastructure and service-provider logging and retention, visitor regions, and the advertising consent configuration before publication.</p>
-    </>
+    <PolicyDocument title="Privacy policy"
+      summary="How DualLens handles your searches, browser storage, and information shared with service providers."
+      sections={[
+        {
+          id: "search-data",
+          title: "Search data and service operation",
+          content: (
+            <>
+              <p>You can use DualLens without creating an account. DualLens sends your movie, language, and tag lookups to its API. When you request recommendations, the API also receives your selected movies, submitted plot description, tags, filters, and signal balance so it can return ranked results.</p>
+              <p>Cloudflare serves the website and AWS hosts the API and catalog. The API uses IP addresses to limit repeated requests. The API server’s access logs can include the client address, requested path, lookup search terms in the URL, and response status. Keep personal or sensitive information out of plot descriptions and search boxes.</p>
+            </>
+          ),
+        },
+        {
+          id: "storage-and-retention",
+          title: "Storage and retention",
+          content: (
+            <dl className="policy-data">
+              <div>
+                <dt>Theme preference</dt>
+                <dd>Your browser stores your dark or light theme preference so it can be used on a later visit.</dd>
+              </div>
+              <div>
+                <dt>Search and movie details</dt>
+                <dd>The app stores recent recommendations, search settings, and movie details in tab session storage. This can include a submitted plot. <strong>Clear results</strong> removes the saved recommendation session. You can remove cached movie details and the theme preference by clearing DualLens site data in your browser.</dd>
+              </div>
+              <div>
+                <dt>Recommendation cache</dt>
+                <dd>The API keeps a bounded in-memory cache of rankings and explanations. Entries expire 15 minutes after their last access and may be evicted sooner.</dd>
+              </div>
+              <div>
+                <dt>Operational logs</dt>
+                <dd>The production configuration rotates API and proxy container logs by size. It sets a 10 MB file limit and keeps up to three files per container. Hosting providers may retain separate logs.</dd>
+              </div>
+            </dl>
+          ),
+        },
+        {
+          id: "service-providers",
+          title: "Posters and generated explanations",
+          content: (
+            <>
+              <p>Your browser requests movie posters from TMDB’s image service. See the <a href={TMDB + "/privacy-policy"}>TMDB privacy policy</a> for information about its service.</p>
+              <p>When a page of ranked results needs explanations, DualLens automatically requests them from Google Gemini. The request includes any plot description you submit and the tags you select. It can also include titles, genres, and synopsis excerpts for movies you selected, plus IDs, titles, synopsis excerpts, plot and tag scores, and overlapping tags for recommended movies. The <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a> explain how Google may use submitted data.</p>
+            </>
+          ),
+        },
+        {
+          id: "advertising",
+          title: "Advertising and your choices",
+          content: (
+            <>
+              <p>DualLens loads the Google AdSense script. The site is under AdSense review and ad serving is pending. Personalized ads are enabled in the AdSense settings.</p>
+              <p>If ad serving starts, Google and its advertising partners may use cookies, web beacons, IP addresses, or other identifiers to serve and measure ads. Personalized ads can be based on visits to this or other sites. See <a href="https://policies.google.com/technologies/partner-sites">how Google uses data from partner sites</a>.</p>
+              <p>You can manage Google ad personalization in <a href="https://myadcenter.google.com/">My Ad Center</a> and manage cookies and site storage in your browser settings.</p>
+            </>
+          ),
+        },
+      ]} />
   );
 }
 
-function Terms() {
+function Terms({ onNavigate }) {
   return (
-    <>
-      <h1>Terms of use</h1>
-      <p className="policy-note">Draft for owner review.</p>
-      <h2>Using DualLens</h2>
-      <p>DualLens helps you discover movies and view catalog information. Movie availability depends on your region and the services you use. DualLens does not offer movie playback.</p>
-      <h2>Recommendations and catalog information</h2>
-      <p>Catalog details can be incomplete. Similarity scores describe a relationship between movies and your search. Generated explanations can contain errors. Check a film’s details or availability with the relevant provider.</p>
-      <h2>Third-party materials</h2>
-      <p>Catalog data from TMDB and datasets sourced through Kaggle may be subject to their respective providers’ terms and rights. Movie posters are served by <a href="https://www.themoviedb.org">TMDB</a>. The project repository provides information about the source code and its license.</p>
-      <h2>Items for owner review</h2>
-      <p>Confirm the responsible operator, contact details, and applicable terms before publication.</p>
-    </>
+    <PolicyDocument title="Terms of use"
+      summary="What DualLens provides and how to use the movie discovery service."
+      sections={[
+        {
+          id: "using-duallens",
+          title: "Using DualLens",
+          content: (
+            <>
+              <p>DualLens helps you discover movies and view catalog information. Visit the relevant provider for viewing availability in your region. DualLens does not offer movie playback.</p>
+              <p>Use the service lawfully and respect its technical limits. Avoid interfering with the service, bypassing rate limits, or submitting content you do not have the right to share.</p>
+            </>
+          ),
+        },
+        {
+          id: "recommendations-and-catalog",
+          title: "Recommendations and catalog information",
+          content: (
+            <p>Similarity scores describe how movies match your search. Catalog information can be incomplete, and generated explanations can contain errors. Check important details and availability with the relevant provider.</p>
+          ),
+        },
+        {
+          id: "third-party-materials",
+          title: "Source code and third-party materials",
+          content: (
+            <p>The project code is available under the <a href={LICENSE}>MIT License</a>. Third-party catalog data and posters are subject to their respective providers’ rights and terms. See <a href="/about" onClick={onNavigate}>About DualLens</a> for catalog and poster credits.</p>
+          ),
+        },
+        {
+          id: "privacy",
+          title: "Privacy",
+          content: (
+            <p>The <a href="/privacy" onClick={onNavigate}>Privacy policy</a> describes how DualLens handles search requests, browser storage, generated explanations, and advertising.</p>
+          ),
+        },
+      ]} />
   );
 }
 
 export default function PublicPage({ path, onNavigate }) {
   const Content = { "/about": About, "/how-it-works": Method, "/privacy": Privacy, "/terms": Terms }[path];
+  const isPolicy = path === "/privacy" || path === "/terms";
+
   return (
     <main id="main-content" tabIndex={-1} className="wrap public-page route-enter">
-      <article>
+      <article className={isPolicy ? "policy-document" : "public-document"}>
         {Content ? <Content onNavigate={onNavigate} /> : (
           <>
             <h1>Page not found</h1>

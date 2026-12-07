@@ -63,12 +63,14 @@ test("production artifacts expose only canonical public pages to crawlers", asyn
   const read = (file) => readFile(new URL(file, dist), "utf8");
   const sitemap = await read("sitemap.xml");
   const titles = new Set();
-  assert.deepEqual([...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((entry) => entry[1]), Object.keys(PUBLIC_PAGES).map((path) => ORIGIN + path));
+  const indexable = Object.keys(PUBLIC_PAGES).map((path) => ORIGIN + path);
+  assert.deepEqual([...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((entry) => entry[1]), indexable);
   for (const path of Object.keys(PUBLIC_PAGES)) {
     const html = await read(path === "/" ? "index.html" : path.slice(1) + ".html");
     titles.add(html.match(/<title>(.*?)<\/title>/)[1]);
     assert.ok(html.includes(`rel="canonical" href="${ORIGIN + path}"`));
     assert.match(html, /name="robots" content="index, follow"/);
+    assert.doesNotMatch(html, /Draft for owner review|Items for owner review/);
     assert.match(html, /<main id="main-content"/);
     assert.equal([...html.matchAll(/<h1[ >]/g)].length, 1);
     assert.match(html, /name="description"/);
@@ -78,6 +80,12 @@ test("production artifacts expose only canonical public pages to crawlers", asyn
     assert.doesNotMatch(html, /boot-loader/);
   }
   assert.equal(titles.size, Object.keys(PUBLIC_PAGES).length);
+  for (const file of ["privacy.html", "terms.html"]) {
+    const html = await read(file);
+    assert.match(html, /<time datetime="2026-11-22">November 22, 2026<\/time>/i);
+    assert.match(html, /href="mailto:[^"]+"/);
+    assert.match(html, /DualLens project team on GitHub/);
+  }
   for (const file of ["404.html", "movie-shell.html"]) {
     const html = await read(file);
     assert.match(html, /name="robots" content="noindex, follow"/);
