@@ -3,4 +3,4 @@
 /privacy/ /privacy 301
 /terms/ /terms 301
 /movie/:id/ /movie/:id 301
-/movie/:id /movie-shell.html 200
+/movie/:id /movie-shell 200

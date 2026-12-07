@@ -96,6 +96,8 @@ test("production artifacts expose only canonical public pages to crawlers", asyn
     assert.match(html, /name="robots" content="noindex, follow"/);
     assert.doesNotMatch(html, /rel="canonical"/);
   }
+  const movieRedirects = (await read("_redirects")).trim().split(/\r?\n/).filter((rule) => rule.startsWith("/movie/"));
+  assert.deepEqual(movieRedirects, ["/movie/:id/ /movie/:id 301", "/movie/:id /movie-shell 200"]);
   const html = await read("index.html");
   const schema = JSON.parse(html.match(/<script id="duallens-schema" type="application\/ld\+json">(.*?)<\/script>/)[1]);
   assert.deepEqual(schema["@graph"].map((item) => item["@type"]), ["WebSite", "WebApplication"]);

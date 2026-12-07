@@ -114,8 +114,8 @@ jobs:
             value=$(terraform output -raw "$name")
             printf '%s=%s\n' "${name^^}" "${value:?missing Terraform output}" >> "$GITHUB_ENV"
           done
-      - name: Build frontend with the production API URL
-        run: npm run build --prefix frontend
+      - name: Build and test the frontend with the production API URL
+        run: npm test --prefix frontend
       - name: Prepare Pages project and API DNS
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -138,19 +138,29 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy frontend/dist --project-name=${{ env.PAGES_PROJECT }} --branch=main
-      - name: Verify the published Pages build
+      - name: Verify the published Pages build and movie route
         run: |
           set -euo pipefail
           bundle=$(grep -oE 'src="/assets/[^"]+\.js"' frontend/dist/index.html | head -1 | cut -d'"' -f2)
+
+          verify_movie_route() {
+            local status
+            status=$(curl -sS --max-time 15 -w '%{http_code}' -o "$RUNNER_TEMP/movie.html" \
+              "$FRONTEND_ORIGIN/movie/16254?release=$GITHUB_SHA") &&
+              [[ "$status" == 200 ]] &&
+              grep -Fq "$bundle" "$RUNNER_TEMP/movie.html" &&
+              grep -Fq 'name="robots" content="noindex, follow"' "$RUNNER_TEMP/movie.html"
+          }
+
           for attempt in {1..30}; do
             if curl -fsS --max-time 15 "$FRONTEND_ORIGIN/?release=$GITHUB_SHA" -o "$RUNNER_TEMP/pages.html" &&
                grep -Fq "$bundle" "$RUNNER_TEMP/pages.html" &&
                curl -fsS --max-time 15 "$FRONTEND_ORIGIN$bundle" -o "$RUNNER_TEMP/pages.js" &&
-               cmp -s "$RUNNER_TEMP/pages.js" "frontend/dist$bundle"; then
-              echo "Verified $FRONTEND_ORIGIN$bundle"
+               cmp -s "$RUNNER_TEMP/pages.js" "frontend/dist$bundle" && verify_movie_route; then
+              echo "Verified $FRONTEND_ORIGIN$bundle and /movie/16254"
               exit 0
             fi
             sleep 5
           done
-          echo "Published frontend did not serve the expected JavaScript bundle" >&2
+          echo "Published frontend did not serve the expected bundle or movie route" >&2
           exit 1
