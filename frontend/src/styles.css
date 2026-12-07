@@ -92,6 +92,20 @@ body {
   pointer-events: none;
 }
 [data-theme="light"] #root::before { opacity: 1; }
+#root:has(.discovery-page)::before {
+  --discover-backdrop: url("/images/festival-terrace.webp");
+  --backdrop-top: rgb(9 9 15 / 56%);
+  --backdrop-middle: rgb(9 9 15 / 79%);
+  height: min(60rem, 115svh);
+  opacity: 1;
+  background:
+    linear-gradient(180deg, var(--backdrop-top), var(--backdrop-middle) 58%, var(--page) 98%),
+    var(--discover-backdrop) center 43% / cover no-repeat;
+}
+[data-theme="light"] #root:has(.discovery-page)::before {
+  --backdrop-top: rgb(232 232 245 / 24%);
+  --backdrop-middle: rgb(232 232 245 / 55%);
+}
 main { flex: 1; }
 main:focus { outline: 0; }
 img { display: block; max-width: 100%; }
@@ -211,11 +225,55 @@ button:disabled { cursor: default; }
   background: #090f1d;
 }
 [data-theme="light"] .hero-banner {
+  --hero-text: #241a38;
+  --hero-muted: #493c5b;
+  --hero-accent: #602e96;
+  background: #f4eef9;
   box-shadow: 0 0 0 1px #766ac1, 0 16px 36px rgb(67 54 127 / 23%);
 }
-.hero-art, .hero-art img, .hero-banner::after { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
-.hero-art img { object-fit: cover; object-position: center 48%; }
+.hero-art, .hero-banner::after { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.hero-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 48%; }
+.hero-art--daylight {
+  background:
+    radial-gradient(ellipse at 84% 36%, #c1e6f2, transparent 48%),
+    radial-gradient(ellipse at 68% 85%, #d6cef7, transparent 55%),
+    #f4eef9;
+  opacity: 0;
+  transition: opacity 440ms var(--ease-out);
+}
+[data-theme="light"] .hero-art--daylight { opacity: 1; }
+[data-theme="dark"] .hero-art--lens img { animation: hero-drift 2.4s var(--ease-out); }
+.daylight-lens {
+  position: absolute;
+  top: 50%;
+  right: clamp(48px, 9vw, 145px);
+  width: clamp(230px, 31vw, 418px);
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  border: 1px solid rgb(109 111 175 / 32%);
+  border-radius: 50%;
+  box-shadow: 0 0 65px rgb(109 85 194 / 19%), inset 0 0 38px rgb(255 255 255 / 55%);
+}
+.daylight-lens::before, .daylight-lens::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+}
+.daylight-lens::before {
+  inset: 2%;
+  background: conic-gradient(from 35deg, #f7f5ff, #4c92bf, #a4e1f0, #f9f6ff, #9f74cd, #b7a2ec, #f7f5ff);
+  mask-image: radial-gradient(transparent 64%, #000 65% 69%, transparent 71%);
+}
+.daylight-lens::after {
+  inset: 10%;
+  border: 1px solid rgb(113 133 194 / 51%);
+  box-shadow: 0 0 18px rgb(106 99 200 / 20%), inset 0 0 26px rgb(255 255 255 / 50%);
+}
+[data-theme="light"] .daylight-lens::before { animation: prism-sweep 3.2s var(--ease-out); }
 .hero-banner::after { content: ""; background: linear-gradient(90deg, rgb(6 9 19 / 90%), rgb(6 9 19 / 58%) 43%, transparent 79%); }
+[data-theme="light"] .hero-banner::after {
+  background: linear-gradient(90deg, #f4eef9 28%, rgb(244 238 249 / 89%) 49%, transparent 73%);
+}
 .hero-banner::before {
   content: "";
   position: absolute;
@@ -225,8 +283,8 @@ button:disabled { cursor: default; }
     radial-gradient(ellipse at 79% 57%, rgb(88 218 255 / 38%), transparent 54%);
   opacity: 0;
   pointer-events: none;
-  animation: lens-glow 1s 90ms var(--ease-out);
 }
+[data-theme="dark"] .hero-banner::before { animation: lens-glow 1.3s 90ms var(--ease-out); }
 .hero-content {
   position: relative;
   max-width: 740px;
@@ -566,6 +624,8 @@ dialog::backdrop { background: var(--overlay); animation: fade-in 230ms; }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes settle-in { from { transform: translateY(8px); } }
+@keyframes hero-drift { from { transform: scale(1.07); } }
+@keyframes prism-sweep { from { transform: rotate(-90deg); } }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes toggle-icon-in { from { opacity: .45; transform: rotate(-24deg) scale(.78); } }
 @keyframes selection-in {
@@ -587,15 +647,26 @@ dialog::backdrop { background: var(--overlay); animation: fade-in 230ms; }
 @media (max-width: 850px) {
   .popular-grid, .result-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@media (min-width: 641px) and (max-width: 1024px) {
+  .hero-description { max-width: min(46ch, 42vw); }
+}
 @media (max-width: 640px) {
+  #root:has(.discovery-page)::before {
+    --discover-backdrop: url("/images/festival-terrace-mobile.webp");
+    height: min(42rem, 100svh);
+  }
   .header-inner { min-height: 58px; gap: 8px; }
   .header-actions { gap: 6px; }
   .header-nav, .header-github { display: none; }
   .mobile-menu { display: block; }
   .discovery-page { padding-top: 13px; }
   .hero-banner { min-height: 235px; }
-  .hero-art img { object-position: 73% center; }
+  .hero-art--lens img { object-position: 73% center; }
+  .daylight-lens { right: -46px; top: 57%; }
   .hero-banner::after { background: linear-gradient(90deg, rgb(6 9 19 / 91%), rgb(6 9 19 / 69%) 68%, rgb(6 9 19 / 40%)); }
+  [data-theme="light"] .hero-banner::after {
+    background: linear-gradient(90deg, #f4eef9 6%, rgb(244 238 249 / 86%) 52%, rgb(244 238 249 / 43%));
+  }
   .discovery-config { margin-top: 14px; }
   .search-form { gap: 14px; }
   .popular-grid, .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
