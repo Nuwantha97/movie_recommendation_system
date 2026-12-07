@@ -39,8 +39,8 @@
   --control-radius: 9px;
   --shadow: 0 16px 42px rgb(0 0 0 / 18%);
   --ease-out: cubic-bezier(.2, .75, .3, 1);
-  --lavender-glow: #d7c8f4;
-  --cyan-glow: #c4e5f3;
+  --lavender-glow: #b6a9ca;
+  --cyan-glow: #a5bdc9;
   --heading-font: "Space Grotesk", system-ui, sans-serif;
   font-family: Inter, system-ui, sans-serif;
   font-synthesis: none;
@@ -50,24 +50,24 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --page: #e8e8f5;
-  --surface: #f0eef9;
-  --raised: #e1e2f4;
-  --input: #f6f3ff;
-  --text: #221c3d;
-  --muted: #504968;
-  --plot: #6234ab;
-  --tag: #146179;
-  --primary: #6535bc;
-  --primary-hover: #52299f;
-  --border: #c5c2df;
-  --control-border: #7a719f;
-  --error: #a61b49;
-  --focus: #663bb6;
+  --page: #c2c3d0;
+  --surface: #d0cfdc;
+  --raised: #bfc0d0;
+  --input: #d9d7e3;
+  --text: #252138;
+  --muted: #474258;
+  --plot: #512886;
+  --tag: #17495c;
+  --primary: #59349c;
+  --primary-hover: #482580;
+  --border: #aaa8be;
+  --control-border: #635b82;
+  --error: #86113b;
+  --focus: #592e94;
   --overlay: rgb(27 21 51 / 65%);
   --shadow: 0 16px 42px rgb(48 31 100 / 13%);
-  --header: #e6e0f5;
-  --footer: #e1e3f3;
+  --header: #bfbccf;
+  --footer: #b8bbca;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -93,7 +93,7 @@ body {
 }
 [data-theme="light"] #root::before { opacity: 1; }
 #root:has(.discovery-page)::before {
-  --discover-backdrop: url("/images/festival-terrace.webp");
+  --discover-backdrop: url("/images/golden-horizon.webp");
   --backdrop-top: rgb(9 9 15 / 56%);
   --backdrop-middle: rgb(9 9 15 / 79%);
   height: min(60rem, 115svh);
@@ -103,8 +103,8 @@ body {
     var(--discover-backdrop) center 43% / cover no-repeat;
 }
 [data-theme="light"] #root:has(.discovery-page)::before {
-  --backdrop-top: rgb(232 232 245 / 24%);
-  --backdrop-middle: rgb(232 232 245 / 55%);
+  --backdrop-top: rgb(148 150 175 / 30%);
+  --backdrop-middle: rgb(177 179 196 / 64%);
 }
 main { flex: 1; }
 main:focus { outline: 0; }
@@ -214,6 +214,7 @@ button:disabled { cursor: default; }
 
 .discovery-page { padding-block: 24px 64px; }
 .hero-banner {
+  --hero-light-surface: #bab9cc;
   isolation: isolate;
   position: relative;
   display: flex;
@@ -225,19 +226,19 @@ button:disabled { cursor: default; }
   background: #090f1d;
 }
 [data-theme="light"] .hero-banner {
-  --hero-text: #241a38;
-  --hero-muted: #493c5b;
-  --hero-accent: #602e96;
-  background: #f4eef9;
-  box-shadow: 0 0 0 1px #766ac1, 0 16px 36px rgb(67 54 127 / 23%);
+  --hero-text: #211a31;
+  --hero-muted: #41374f;
+  --hero-accent: #51257d;
+  background: var(--hero-light-surface);
+  box-shadow: 0 0 0 1px #696179, 0 16px 36px rgb(44 36 65 / 28%);
 }
 .hero-art, .hero-banner::after { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .hero-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 48%; }
 .hero-art--daylight {
   background:
-    radial-gradient(ellipse at 84% 36%, #c1e6f2, transparent 48%),
-    radial-gradient(ellipse at 68% 85%, #d6cef7, transparent 55%),
-    #f4eef9;
+    radial-gradient(ellipse at 84% 36%, #8ba9bc, transparent 49%),
+    radial-gradient(ellipse at 68% 85%, #9688b2, transparent 56%),
+    var(--hero-light-surface);
   opacity: 0;
   transition: opacity 440ms var(--ease-out);
 }
@@ -250,9 +251,9 @@ button:disabled { cursor: default; }
   width: clamp(230px, 31vw, 418px);
   aspect-ratio: 1;
   translate: 0 -50%;
-  border: 1px solid rgb(109 111 175 / 32%);
+  border: 1px solid rgb(74 71 113 / 43%);
   border-radius: 50%;
-  box-shadow: 0 0 65px rgb(109 85 194 / 19%), inset 0 0 38px rgb(255 255 255 / 55%);
+  box-shadow: 0 0 60px rgb(66 48 108 / 28%), inset 0 0 33px rgb(192 194 212 / 46%);
 }
 .daylight-lens::before, .daylight-lens::after {
   content: "";
@@ -261,18 +262,18 @@ button:disabled { cursor: default; }
 }
 .daylight-lens::before {
   inset: 2%;
-  background: conic-gradient(from 35deg, #f7f5ff, #4c92bf, #a4e1f0, #f9f6ff, #9f74cd, #b7a2ec, #f7f5ff);
+  background: conic-gradient(from 35deg, #c8c6d6, #3e6c89, #80abb9, #bdbdd0, #745888, #9480b0, #c8c6d6);
   mask-image: radial-gradient(transparent 64%, #000 65% 69%, transparent 71%);
 }
 .daylight-lens::after {
   inset: 10%;
-  border: 1px solid rgb(113 133 194 / 51%);
-  box-shadow: 0 0 18px rgb(106 99 200 / 20%), inset 0 0 26px rgb(255 255 255 / 50%);
+  border: 1px solid rgb(66 87 128 / 56%);
+  box-shadow: 0 0 18px rgb(75 61 118 / 29%), inset 0 0 24px rgb(182 185 205 / 48%);
 }
 [data-theme="light"] .daylight-lens::before { animation: prism-sweep 3.2s var(--ease-out); }
 .hero-banner::after { content: ""; background: linear-gradient(90deg, rgb(6 9 19 / 90%), rgb(6 9 19 / 58%) 43%, transparent 79%); }
 [data-theme="light"] .hero-banner::after {
-  background: linear-gradient(90deg, #f4eef9 28%, rgb(244 238 249 / 89%) 49%, transparent 73%);
+  background: linear-gradient(90deg, var(--hero-light-surface) 29%, color-mix(in srgb, var(--hero-light-surface) 90%, transparent) 49%, transparent 73%);
 }
 .hero-banner::before {
   content: "";
@@ -652,7 +653,7 @@ dialog::backdrop { background: var(--overlay); animation: fade-in 230ms; }
 }
 @media (max-width: 640px) {
   #root:has(.discovery-page)::before {
-    --discover-backdrop: url("/images/festival-terrace-mobile.webp");
+    --discover-backdrop: url("/images/golden-horizon-mobile.webp");
     height: min(42rem, 100svh);
   }
   .header-inner { min-height: 58px; gap: 8px; }
@@ -665,7 +666,7 @@ dialog::backdrop { background: var(--overlay); animation: fade-in 230ms; }
   .daylight-lens { right: -46px; top: 57%; }
   .hero-banner::after { background: linear-gradient(90deg, rgb(6 9 19 / 91%), rgb(6 9 19 / 69%) 68%, rgb(6 9 19 / 40%)); }
   [data-theme="light"] .hero-banner::after {
-    background: linear-gradient(90deg, #f4eef9 6%, rgb(244 238 249 / 86%) 52%, rgb(244 238 249 / 43%));
+    background: linear-gradient(90deg, var(--hero-light-surface) 8%, color-mix(in srgb, var(--hero-light-surface) 92%, transparent) 52%, color-mix(in srgb, var(--hero-light-surface) 62%, transparent));
   }
   .discovery-config { margin-top: 14px; }
   .search-form { gap: 14px; }
