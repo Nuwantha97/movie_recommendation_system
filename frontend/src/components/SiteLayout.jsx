@@ -71,7 +71,7 @@ export default function SiteLayout({ path, onNavigate, children }) {
         <div className="wrap footer-inner">
           <div>
             <a className="brand-link" href="/" onClick={onNavigate}><Logo size={26} title="" /><span>DualLens</span></a>
-            <p>This product uses the <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">TMDB</a> API but is not endorsed or certified by TMDB.</p>
+            <p>Movie posters are served by <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">TMDB</a>. DualLens is not endorsed or certified by TMDB.</p>
           </div>
           <nav aria-label="Footer">
             <NavLinks path={path} onNavigate={onNavigate} links={[...navigation.slice(1), ...legal]} />
