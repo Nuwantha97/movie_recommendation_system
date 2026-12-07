@@ -227,53 +227,27 @@ button:disabled { cursor: default; }
 }
 [data-theme="light"] .hero-banner {
   --hero-text: #211a31;
-  --hero-muted: #41374f;
-  --hero-accent: #51257d;
+  --hero-muted: #251c32;
+  --hero-accent: #341d50;
   background: var(--hero-light-surface);
   box-shadow: 0 0 0 1px #696179, 0 16px 36px rgb(44 36 65 / 28%);
 }
 .hero-art, .hero-banner::after { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-.hero-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 48%; }
-.hero-art--daylight {
-  background:
-    radial-gradient(ellipse at 84% 36%, #8ba9bc, transparent 49%),
-    radial-gradient(ellipse at 68% 85%, #9688b2, transparent 56%),
-    var(--hero-light-surface);
-  opacity: 0;
-  transition: opacity 440ms var(--ease-out);
+.hero-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 48%;
+  animation: hero-drift 2.4s var(--ease-out);
+  transition: filter 440ms var(--ease-out);
 }
-[data-theme="light"] .hero-art--daylight { opacity: 1; }
-[data-theme="dark"] .hero-art--lens img { animation: hero-drift 2.4s var(--ease-out); }
-.daylight-lens {
-  position: absolute;
-  top: 50%;
-  right: clamp(48px, 9vw, 145px);
-  width: clamp(230px, 31vw, 418px);
-  aspect-ratio: 1;
-  translate: 0 -50%;
-  border: 1px solid rgb(74 71 113 / 43%);
-  border-radius: 50%;
-  box-shadow: 0 0 60px rgb(66 48 108 / 28%), inset 0 0 33px rgb(192 194 212 / 46%);
-}
-.daylight-lens::before, .daylight-lens::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-}
-.daylight-lens::before {
-  inset: 2%;
-  background: conic-gradient(from 35deg, #c8c6d6, #3e6c89, #80abb9, #bdbdd0, #745888, #9480b0, #c8c6d6);
-  mask-image: radial-gradient(transparent 64%, #000 65% 69%, transparent 71%);
-}
-.daylight-lens::after {
-  inset: 10%;
-  border: 1px solid rgb(66 87 128 / 56%);
-  box-shadow: 0 0 18px rgb(75 61 118 / 29%), inset 0 0 24px rgb(182 185 205 / 48%);
-}
-[data-theme="light"] .daylight-lens::before { animation: prism-sweep 3.2s var(--ease-out); }
+[data-theme="light"] .hero-art img { filter: brightness(1.23) contrast(.8) saturate(.82); }
 .hero-banner::after { content: ""; background: linear-gradient(90deg, rgb(6 9 19 / 90%), rgb(6 9 19 / 58%) 43%, transparent 79%); }
 [data-theme="light"] .hero-banner::after {
-  background: linear-gradient(90deg, var(--hero-light-surface) 29%, color-mix(in srgb, var(--hero-light-surface) 90%, transparent) 49%, transparent 73%);
+  background: linear-gradient(90deg,
+    var(--hero-light-surface) 28%,
+    color-mix(in srgb, var(--hero-light-surface) 94%, transparent) 43%,
+    color-mix(in srgb, var(--hero-light-surface) 20%, transparent) 79%);
 }
 .hero-banner::before {
   content: "";
@@ -684,7 +658,6 @@ dialog::backdrop { background: var(--overlay); animation: fade-in 230ms; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes settle-in { from { transform: translateY(8px); } }
 @keyframes hero-drift { from { transform: scale(1.07); } }
-@keyframes prism-sweep { from { transform: rotate(-90deg); } }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes toggle-icon-in { from { opacity: .45; transform: rotate(-24deg) scale(.78); } }
 @keyframes selection-in {
@@ -720,12 +693,15 @@ dialog::backdrop { background: var(--overlay); animation: fade-in 230ms; }
   .mobile-menu { display: block; }
   .discovery-page { padding-top: 13px; }
   .hero-banner { min-height: 235px; }
-  .hero-art--lens img { object-position: 73% center; }
-  .daylight-lens { right: -46px; top: 57%; }
+  .hero-art img { object-position: 73% center; }
   .hero-banner::after { background: linear-gradient(90deg, rgb(6 9 19 / 91%), rgb(6 9 19 / 69%) 68%, rgb(6 9 19 / 40%)); }
   [data-theme="light"] .hero-banner::after {
-    background: linear-gradient(90deg, var(--hero-light-surface) 8%, color-mix(in srgb, var(--hero-light-surface) 92%, transparent) 52%, color-mix(in srgb, var(--hero-light-surface) 62%, transparent));
+    background: linear-gradient(90deg,
+      var(--hero-light-surface) 9%,
+      color-mix(in srgb, var(--hero-light-surface) 90%, transparent) 59%,
+      color-mix(in srgb, var(--hero-light-surface) 57%, transparent));
   }
+  [data-theme="light"] .hero-description { max-width: 34ch; }
   .discovery-config { margin-top: 14px; }
   .search-form { gap: 14px; }
   .popular-grid, .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
