@@ -4,6 +4,11 @@
 deploy.env
 /database/moviedb.sql.gz
 
+# Local documentation
+/docs/
+*.md
+!README.md
+
 # Terraform
 **/.terraform/
 *.tfstate
