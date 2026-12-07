@@ -47,7 +47,7 @@ export default function SiteLayout({ path, onNavigate, children }) {
           <a className="brand-link" href="/" onClick={onNavigate}><Logo size={34} title="" /><span>DualLens</span></a>
           <nav className="header-nav" aria-label="Primary"><NavLinks path={path} onNavigate={onNavigate} /></nav>
           <div className="header-actions">
-            <a className="header-github" href={REPOSITORY}>GitHub <span aria-hidden="true">↗</span></a>
+            <a className="header-github" href={REPOSITORY} target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
             <button type="button" className="icon-button theme-button" onClick={toggleTheme}>
               <span className="sr-only theme-sun">Switch to light theme</span>
               <span className="sr-only theme-moon">Switch to dark theme</span>
@@ -61,7 +61,10 @@ export default function SiteLayout({ path, onNavigate, children }) {
               }
             }}>
               <summary className="icon-button" aria-label="Navigation menu"><span aria-hidden="true">☰</span></summary>
-              <nav aria-label="Mobile navigation"><NavLinks path={path} onNavigate={closeMenu} /><a href={REPOSITORY}>GitHub</a></nav>
+              <nav aria-label="Mobile navigation">
+                <NavLinks path={path} onNavigate={closeMenu} />
+                <a href={REPOSITORY} target="_blank" rel="noopener noreferrer">GitHub</a>
+              </nav>
             </details>
           </div>
         </div>

@@ -2,7 +2,7 @@ import { REPOSITORY } from "../routes";
 
 const LICENSE = REPOSITORY + "/blob/main/LICENSE";
 const TMDB = "https://www.themoviedb.org";
-const POLICY_EMAIL = "nuwanthasajeewa@gmail.com";
+const POLICY_EMAIL = "duallens564@gmail.com";
 
 function SignalCards() {
   return (
