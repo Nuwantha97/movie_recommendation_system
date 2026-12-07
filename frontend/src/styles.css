@@ -27,6 +27,7 @@
   --primary: #7c3aed;
   --primary-hover: #6d28d9;
   --on-primary: #fff;
+  --selection-ink: #1b122c;
   --border: #30303c;
   --control-border: #68687c;
   --error: #fda4af;
@@ -60,6 +61,7 @@
   --tag: #17495c;
   --primary: #59349c;
   --primary-hover: #482580;
+  --selection-ink: #fff;
   --border: #aaa8be;
   --control-border: #635b82;
   --error: #86113b;
@@ -291,6 +293,7 @@ button:disabled { cursor: default; }
   gap: 10px 16px;
 }
 .search-heading p, .section-heading-row p { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+#search-title { scroll-margin-block-start: 28px; }
 .search-heading .text-button { flex: none; }
 .field { display: grid; min-width: 0; gap: 7px; padding: 0; margin: 0; border: 0; }
 .field :is(label, legend) { font-weight: 650; font-size: .94rem; }
@@ -331,7 +334,28 @@ textarea { min-height: 88px; resize: vertical; }
   transition: background-color 150ms, border-color 150ms, scale 160ms var(--ease-out);
 }
 .toggle:hover:not(:disabled), .toggle[aria-pressed="true"] { border-color: var(--plot); }
-.toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--plot) 17%, var(--surface)); }
+.toggle[aria-pressed="true"], .search-actions .secondary[aria-expanded="true"] {
+  background: var(--plot);
+  border-color: var(--plot);
+  color: var(--selection-ink);
+}
+.toggle-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.toggle[aria-pressed="true"] .toggle-mark::before {
+  content: "";
+  inline-size: .5em;
+  block-size: .28em;
+  border-left: 2px solid;
+  border-bottom: 2px solid;
+  transform: translateY(-1px) rotate(-45deg);
+}
 .toggle:disabled { opacity: .6; }
 .chip { padding: 0 0 0 10px; max-width: 100%; animation: enter 170ms both; }
 .chip button { border: 0; background: none; color: var(--muted); font-size: 1.2rem; min-width: 36px; min-height: 36px; border-radius: 6px; }
@@ -341,6 +365,7 @@ textarea { min-height: 88px; resize: vertical; }
 .discover-arrow { transition: translate 180ms var(--ease-out); }
 .search-hint { margin-top: -9px; }
 .filter-count { color: var(--plot); font-variant-numeric: tabular-nums; }
+.search-actions [aria-expanded="true"] .filter-count { color: inherit; }
 
 .combo { position: relative; }
 .combo-list {

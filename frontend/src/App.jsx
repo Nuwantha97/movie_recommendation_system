@@ -82,6 +82,7 @@ export default function App({ initialPath = "/" }) {
   const discovery = useDiscovery();
   const { state, query, setQuery, run, goToPage, clearResults, backendErrors, clearBackendError } = discovery;
   const resultsRef = useRef(null);
+  const focusSearchAfterClear = useRef(false);
   const focusSearchAfterClose = useRef(false);
   const isDiscovery = route.path === "/" || route.path === "/movie";
 
@@ -108,6 +109,12 @@ export default function App({ initialPath = "/" }) {
     focusSearchAfterClose.current = false;
     editSearch();
   }, [route.path]);
+
+  useEffect(() => {
+    if (state.status !== "idle" || !focusSearchAfterClear.current) return;
+    focusSearchAfterClear.current = false;
+    moveFocus(document.getElementById("search-title"));
+  }, [state.status]);
 
   function navigate(event) {
     if (!plainClick(event)) return;
@@ -157,8 +164,8 @@ export default function App({ initialPath = "/" }) {
   }
 
   function dismissResults() {
+    focusSearchAfterClear.current = true;
     clearResults();
-    editSearch();
   }
 
   function clearStrictFilters() {

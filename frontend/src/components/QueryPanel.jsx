@@ -84,7 +84,7 @@ function AdvancedFilters({ query, setQuery, backendErrors, onClearBackendError }
                 onClick={() => setQuery((current) => selected
                   ? { ...current, genres: current.genres.filter((value) => value !== genre) }
                   : addSelection(current, "genres", genre))}
-              >{genre}</button>
+              ><span className="toggle-mark" aria-hidden="true" />{genre}</button>
             );
           })}
         </div>
@@ -197,7 +197,7 @@ export default function QueryPanel({
           if (ready && !loading) onSubmit();
         }}>
           <div className="search-heading">
-            <div><h2 id="search-title">Create your discovery</h2><p>Find movies by title, plot, or theme.</p></div>
+            <div><h2 id="search-title" tabIndex={-1}>Create your discovery</h2><p>Find movies by title, plot, or theme.</p></div>
             <button type="button" className="text-button" disabled={loading} onClick={() => {
               onClearAll();
               setResetKey((value) => value + 1);
@@ -225,7 +225,9 @@ export default function QueryPanel({
             <div className="plot-prompts" aria-label="Plot ideas">
               {PLOT_PROMPTS.map(([label, prompt]) => (
                 <button key={label} type="button" aria-pressed={query.plotText === prompt}
-                  onClick={() => setPlot(prompt)} className="toggle">{label}</button>
+                  onClick={() => setPlot(prompt)} className="toggle">
+                  <span className="toggle-mark" aria-hidden="true" />{label}
+                </button>
               ))}
             </div>
           </div>
