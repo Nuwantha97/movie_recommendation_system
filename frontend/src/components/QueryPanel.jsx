@@ -236,7 +236,7 @@ export default function QueryPanel({
               <span aria-hidden="true">☷</span> Filters {activeCount > 0 && <span className="filter-count" aria-label={`${activeCount} active settings`}>{activeCount}</span>}
             </button>
             <button type="submit" className="primary" disabled={!ready || loading}>
-              {loading ? "Discovering…" : "Discover movies"} <span aria-hidden="true">→</span>
+              {loading ? "Discovering…" : "Discover movies"} <span className="discover-arrow" aria-hidden="true">→</span>
             </button>
           </div>
           {!ready && !plotError && <p className={dateRangeInvalid(query) ? "note error search-hint" : "note search-hint"}>

@@ -16,8 +16,10 @@ export default function SiteLayout({ path, onNavigate, children }) {
 
   useEffect(() => {
     const choice = theme ?? document.documentElement.dataset.theme ?? "dark";
-    document.documentElement.dataset.theme = choice;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", choice === "light" ? "#F8FAFC" : "#09090F");
+    const root = document.documentElement;
+    root.dataset.theme = choice;
+    const pageColor = getComputedStyle(root).getPropertyValue("--page").trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", pageColor);
     if (theme) {
       try {
         localStorage.setItem("duallens-theme", theme);
