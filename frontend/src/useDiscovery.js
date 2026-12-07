@@ -29,15 +29,16 @@ function writeStorage(key, data) {
 }
 
 function restoredQuery(body) {
+  const genres = body.genres ?? [];
   return {
     movies: (body.movie_ids ?? []).map((id) => {
       const item = cachedMovie(id);
       return { id, ...(item?.movie ?? {}), title: item?.movie?.title ?? `Movie #${id}` };
     }),
-    tags: body.tags ?? [],
+    tags: (body.tags ?? []).filter(({ tag_type, name }) => tag_type !== "genres" || !genres.includes(name)),
     plotText: body.plot_text ?? "",
     languages: body.original_language ?? [],
-    genres: body.genres ?? [],
+    genres,
     dateFrom: body.date_from ?? "",
     dateTo: body.date_to ?? "",
     tagWeight: body.movie_ids?.length || body.plot_text ? body.tag_weight : INITIAL_QUERY.tagWeight,
@@ -121,7 +122,7 @@ export default function useDiscovery() {
     setBackendErrors({});
     setState({ ...IDLE, status: "loading", body, submittedQuery });
     try {
-      if (!withinSelectionLimits({ ...body, movies: body.movie_ids, languages: body.original_language })) {
+      if (!withinSelectionLimits(submittedQuery)) {
         throw new Error("This search exceeds the selection limits. Choose fewer items and search again.");
       }
       const result = await recommend(body, signal);

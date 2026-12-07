@@ -16,6 +16,10 @@ test("the homepage sends the established recommendation payloads", () => {
   assert.deepEqual(buildRequest({ ...INITIAL_QUERY, tags: director, tagWeight: 0 }), {
     tag_weight: 1, top_n: 20, tags: director,
   });
+  assert.deepEqual(buildRequest({ ...INITIAL_QUERY, plotText: plot, genres: ["Science Fiction"] }), {
+    tag_weight: 0.5, top_n: 20, plot_text: plot,
+    genres: ["Science Fiction"], tags: [{ tag_type: "genres", name: "Science Fiction" }],
+  });
   const combined = {
     ...INITIAL_QUERY, movies, plotText: '   ' + plot.replace('a trail', 'a     trail') + '  ',
     tags: director, tagWeight: 0, genres: ["Drama", "Mystery"], languages: ["en"],
@@ -23,7 +27,8 @@ test("the homepage sends the established recommendation payloads", () => {
   };
   assert.equal(canSubmit(combined), true);
   assert.deepEqual(buildRequest(combined), {
-    tag_weight: 0, top_n: 20, movie_ids: [16254], plot_text: plot, tags: director,
+    tag_weight: 0, top_n: 20, movie_ids: [16254], plot_text: plot,
+    tags: [...director, { tag_type: "genres", name: "Drama" }, { tag_type: "genres", name: "Mystery" }],
     genres: ["Drama", "Mystery"], original_language: ["en"], date_from: "2020-01-01", date_to: "2020-01-01",
   });
   assert.equal(buildRequest({ ...combined, tagWeight: 1 }).tag_weight, 1);

@@ -13,7 +13,7 @@ class TagIn(BaseModel):
 
 class RecommendRequest(BaseModel):
     movie_ids: list[int] = Field(default_factory=list, max_length=10)
-    tags: list[TagIn] = Field(default_factory=list, max_length=20)
+    tags: list[TagIn] = Field(default_factory=list, max_length=26)
     plot_text: str | None = None
     original_language: list[str] = Field(default_factory=list, max_length=10)
     genres: list[str] = Field(default_factory=list, max_length=6)

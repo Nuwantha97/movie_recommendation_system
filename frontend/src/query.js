@@ -76,7 +76,10 @@ export function buildRequest(q) {
   if (hasMovies) req.movie_ids = q.movies.map((m) => m.id);
   if (collapsedPlot) req.plot_text = collapsedPlot;
 
-  const tags = (q.tags || []).map((t) => ({ tag_type: t.tag_type, name: t.name }));
+  const tags = [
+    ...(q.tags ?? []).map(({ tag_type, name }) => ({ tag_type, name })),
+    ...(q.genres ?? []).map((name) => ({ tag_type: "genres", name })),
+  ];
 
   if (q.genres?.length) req.genres = q.genres;
   if (tags.length) req.tags = tags;
