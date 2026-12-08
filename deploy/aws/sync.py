@@ -273,11 +273,11 @@ def chroma_snapshot_error(path: Path) -> str | None:
 
     # Chroma 1.5.9's 64-bit persistent HNSW header starts with the version,
     # level-0 offset, capacity, element count and record size.
-    header = struct.Struct('<IQQQQ')
+header = struct.Struct('<i6Q')
     for segment in segments:
         try:
             with (segment / 'header.bin').open('rb') as file:
-                version, _, capacity, count, record_size = header.unpack(file.read(header.size))
+                version, _, capacity, count, record_size, _, _ = header.unpack(file.read(header.size))
             actual = (segment / 'data_level0.bin').stat().st_size
         except (FileNotFoundError, struct.error):
             return f'{segment.name}: missing or incomplete HNSW files'
