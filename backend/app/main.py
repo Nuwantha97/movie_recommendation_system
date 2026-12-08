@@ -16,6 +16,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.types import ASGIApp
 
 from app.config import settings
 from app.db import queries
@@ -84,27 +85,36 @@ async def lifespan(app: FastAPI):
 
 
 prod = settings.app_env == "prod"
-app = FastAPI(title="Movie Recommender", lifespan=lifespan,
-              docs_url=None if prod else "/docs",
-              redoc_url=None,
-              openapi_url=None if prod else "/openapi.json")
+
+
+class MovieRecommenderAPI(FastAPI):
+    def build_middleware_stack(self) -> ASGIApp:
+        # Wrap ServerErrorMiddleware so it can send CORS headers on unhandled 500s.
+        stack = CORSMiddleware(
+            super().build_middleware_stack(),
+            allow_origins=settings.cors_origins,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Content-Type", "Cache-Control", "Pragma"],
+            allow_credentials=False,
+            max_age=600,
+        )
+        if prod:
+            return TrustedHostMiddleware(stack, allowed_hosts=settings.allowed_hosts)
+        return stack
+
+
+app = MovieRecommenderAPI(
+    title="Movie Recommender",
+    lifespan=lifespan,
+    docs_url=None if prod else "/docs",
+    redoc_url=None,
+    openapi_url=None if prod else "/openapi.json",
+)
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.add_middleware(SlowAPIMiddleware)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,      # explicit list, never "*"
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Cache-Control", "Pragma"],
-    allow_credentials=False,
-    max_age=600,
-)
-
-if prod:
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
 
 app.include_router(tags.router, prefix="/api")
 app.include_router(movies.router, prefix="/api")
