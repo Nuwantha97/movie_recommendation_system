@@ -287,8 +287,11 @@ header = struct.Struct('<i6Q')
         if actual < expected:
             return f'{segment.name}/data_level0.bin is truncated ({actual} of {expected} bytes)'
         for name in ('index_metadata.pickle', 'length.bin', 'link_lists.bin'):
-            if not (segment / name).is_file():
+            file = segment / name
+            if not file.is_file():
                 return f'{segment.name}: missing {name}'
+            if name == 'length.bin' and file.stat().st_size < count * 4:
+                return f'{segment.name}/length.bin is truncated'
     return None
 
 
