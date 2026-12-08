@@ -2,6 +2,7 @@ import unittest
 
 from app.api.movies import search_movies
 from app.db.pool import close_pool, open_pool
+from app.db.queries import search_tags
 from app.schemas import RecommendRequest
 from app.services.recommender import retrieve_and_rank
 
@@ -28,6 +29,18 @@ class TestCatalogSearch(unittest.TestCase):
                     self.assertTrue(all(r["year"] == year for r in rows))
         for query in ("U", " U 2009 "):
             self.assertEqual(search_movies(q=query, limit=20, pool=self.pool), [])
+
+    def test_multi_category_tag_lookup_matches_each_category(self):
+        categories = ["keywords", "director", "cast_members", "keywords"]
+        for query in ("heis", "heist"):
+            with self.subTest(query=query):
+                expected = [
+                    row
+                    for tag_type in categories
+                    for row in search_tags(self.pool, query, [tag_type], 5)
+                ]
+                self.assertTrue(expected)
+                self.assertEqual(search_tags(self.pool, query, categories, 5), expected)
 
     def test_catalog_only_director_respects_filters(self):
         tag = {"tag_type": "director", "name": "강경화"}
