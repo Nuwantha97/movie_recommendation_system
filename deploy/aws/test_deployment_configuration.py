@@ -1,5 +1,6 @@
 """Exercise release decisions without AWS credentials or a running database."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import struct
@@ -25,10 +26,14 @@ class ArtifactTests(unittest.TestCase):
         (self.root / '.dvc').mkdir()
         self.chroma = self.root / 'backend/chroma_data.dvc'
         self.chroma.parent.mkdir()
+        self.backup = self.root / 'database/moviedb.sql.gz.dvc'
+        self.backup.parent.mkdir()
         self.secrets = dict(DAGSHUB_USER='user', DAGSHUB_TOKEN='token')
         self.release = dict(artifact_md5='artifacts-hash', chroma_md5='chroma-hash')
-        self.pulled_vector_bytes = 40
-        self.enterContext(patch.multiple(sync, ROOT=self.root, DATA=data, CHROMA_DVC=self.chroma))
+        self.pulled_vectors = bytes(40)
+        self.pulled_backup = None
+        self.enterContext(patch.multiple(sync, ROOT=self.root, DATA=data, CHROMA_DVC=self.chroma,
+                                         BACKUP_DVC=self.backup))
         self.command = self.enterContext(patch.object(sync, 'call', side_effect=self.run_dvc))
 
     def write_snapshot(self, path, vector_bytes):
@@ -42,8 +47,25 @@ class ArtifactTests(unittest.TestCase):
 
     def run_dvc(self, cmd):
         if 'pull' in cmd:
-            self.assertEqual(cmd[cmd.index('pull') + 1:], ['--force', str(self.chroma.relative_to(self.root))])
-            self.write_snapshot(self.chroma.with_suffix(''), self.pulled_vector_bytes)
+            targets = [str(self.chroma.relative_to(self.root))]
+            if self.pulled_backup is not None:
+                targets.append(str(self.backup.relative_to(self.root)))
+                expected = hashlib.md5(b'postgres').hexdigest()
+                self.backup.write_text(f'outs:\n- md5: {expected}\n')
+                self.backup.with_suffix('').write_bytes(self.pulled_backup)
+            self.assertEqual(cmd[cmd.index('pull') + 1:], ['--force', *targets])
+            checkout = self.chroma.with_suffix('')
+            self.write_snapshot(checkout, 40)
+            entries = [{'relpath': path.relative_to(checkout).as_posix(),
+                        'md5': hashlib.md5(path.read_bytes()).hexdigest()}
+                       for path in sorted(checkout.rglob('*')) if path.is_file()]
+            manifest = json.dumps(entries).encode('utf-8')
+            digest = hashlib.md5(manifest).hexdigest()
+            cache = self.root / '.dvc/cache/files/md5' / digest[:2]
+            cache.mkdir(parents=True)
+            (cache / f'{digest[2:]}.dir').write_bytes(manifest)
+            self.chroma.write_text(f'outs:\n- md5: {digest}.dir\n')
+            next(checkout.glob('*/data_level0.bin')).write_bytes(self.pulled_vectors)
         else:
             (self.root / '.dvc/config.local').touch()
 
@@ -70,11 +92,23 @@ class ArtifactTests(unittest.TestCase):
     def test_truncated_download_is_rejected_before_it_can_replace_the_mount(self):
         old = self.assets / 'chroma-hash'
         self.write_snapshot(old, 21)
-        self.pulled_vector_bytes = 19
+        self.pulled_vectors = bytes(19)
         with self.assertRaisesRegex(RuntimeError, 'Invalid Chroma snapshot from DVC.*truncated'):
             sync.prepare_assets(self.secrets, self.release, False)
         self.assertEqual(sync.chroma_asset(self.release), old.name)
         self.assertEqual(list(self.assets.glob('chroma-hash*')), [old])
+
+    def test_same_size_corruption_fails_checksum_verification_before_mounting_chroma(self):
+        self.pulled_vectors = b'\x01' + bytes(39)
+        with self.assertRaisesRegex(RuntimeError, r'DVC checksum mismatch for .*data_level0\.bin'):
+            sync.prepare_assets(self.secrets, self.release, False)
+        self.assertFalse((self.assets / 'chroma-hash').exists())
+
+    def test_backup_checksum_failure_prevents_publishing_verified_chroma(self):
+        self.pulled_backup = b'corrupted'
+        with self.assertRaisesRegex(RuntimeError, r'DVC checksum mismatch for .*moviedb\.sql\.gz'):
+            sync.prepare_assets(self.secrets, self.release, True)
+        self.assertFalse((self.assets / 'chroma-hash').exists())
 
 
 class CloudflareTests(unittest.TestCase):

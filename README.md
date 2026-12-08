@@ -49,7 +49,7 @@ flowchart TD
 
 **Tags capture explicit similarities.** Each row of the sparse tag matrix represents a movie. Its nonzero entries describe features such as cast members, genres, directors, and keywords. The query builder normalizes the selected movies’ rows to unit length before averaging them, so one film with many tags does not dominate just because its record is longer. It transforms user-selected tags with the same fitted vectorizers used to build the catalog matrix, then combines those features with the movie average. A selected name missing from the fitted vocabulary can still contribute through an exact lookup in the corresponding PostgreSQL field. [Tag encoding](backend/app/services/soup.py) · [Query construction](backend/app/services/query_builder.py)
 
-**Plots capture similarity in meaning.** The backend retrieves the selected films’ stored synopsis embeddings from Chroma and averages the usable vectors. It encodes free-text input locally with `all-MiniLM-L6-v2` into a normalized 384-dimensional vector. When both sources exist, it gives half the weight to the selected films’ combined plot and half to the user’s description, then normalizes again. This blend happens *within* the plot signal. The tag-versus-plot slider applies later, when ranking films. Missing and flagged boilerplate synopses are excluded from the plot average. [Text encoder](backend/app/stores/text_embedder.py) · [Query construction](backend/app/services/query_builder.py)
+**Plots capture similarity in meaning.** The backend reads the selected films’ stored synopsis embeddings from a memory-mapped artifact and averages the usable vectors. It encodes free-text input locally with `all-MiniLM-L6-v2` into a normalized 384-dimensional vector. When both sources exist, it gives half the weight to the selected films’ combined plot and half to the user’s description, then normalizes again. This blend happens *within* the plot signal. The tag-versus-plot slider applies later, when ranking films. Missing and flagged boilerplate synopses are excluded from the plot average. [Text encoder](backend/app/stores/text_embedder.py) · [Query construction](backend/app/services/query_builder.py)
 
 ### Deciding which movies to score
 
@@ -99,8 +99,9 @@ flowchart TD
     Infra --> Build[Vite builds frontend with API URL]
     Build --> Archive[Upload backend release archive to S3]
     Archive --> EC2[Systems Manager dispatches EC2 release controller]
-    DVC[DVC snapshots on DagsHub] -->|Missing assets or catalog restore| EC2
-    EC2 --> Catalog{"First release or changed catalog?"}
+    EC2 --> Assets[Check local assets and verify downloads]
+    DVC[DVC snapshots on DagsHub] -->|Download when needed| Assets
+    Assets --> Catalog{"First release or changed catalog?"}
     Catalog -->|Yes| RDS[(Restore and validate inactive RDS database)]
     Catalog -->|No| Active[Reuse active RDS database]
     RDS --> API[Start Caddy and FastAPI and run readiness checks]
@@ -115,7 +116,9 @@ flowchart TD
 2. **Assemble the backend release.** Actions uploads a commit-tagged source archive to Amazon S3. AWS Systems Manager instructs EC2 to retrieve it. The release controller assembles the matching DVC artifacts and Chroma index. On the first release or when the catalog snapshot changes, it restores the snapshot into an inactive RDS database before switching the API to it.
 3. **Promote the API, then publish the site.** EC2 starts the containerized release behind Caddy. If its startup checks fail, the controller attempts to restore the previous release. Once the public API returns movie search results and permits requests from the frontend origin, Actions publishes the site to Cloudflare Pages and confirms it serves the expected JavaScript bundle. [Release workflow](.github/workflows/deploy.yml) · [EC2 release controller](deploy/aws/sync.py)
 
-**Release consistency.** The controller tracks the backend Git revision and the DVC hashes for the catalog, model artifacts, and Chroma index. EC2 reuses artifact directories keyed by hash and mounts the model artifacts read-only. Chroma gets a writable copy for its SQLite metadata. An application-only release can therefore reuse the active database and index. A catalog change is restored and validated in the other database slot while the active catalog remains available. [Production containers](compose.ec2.yml) · [Release state and asset management](deploy/aws/sync.py)
+**DVC checksums.** After a pull, the controller compares each downloaded model artifact, Chroma file, and PostgreSQL backup with its expected DVC checksum. A mismatch stops the release before it mounts the new assets or restores the backup. The full checksum pass reads each downloaded file once. Releases that reuse existing data skip that pass. [Checksum verification](deploy/aws/sync.py#L94)
+
+**Reusing data.** EC2 mounts model artifacts read-only and gives Chroma a separate writable copy for its SQLite metadata. On each release, the controller checks the local Chroma index for missing files and truncated vector data. If the check fails, it verifies a fresh copy from DVC and prepares it at a separate path, leaving the current mount available during release preparation. Application-only releases can reuse the active database, model artifacts, and healthy Chroma index. [Production containers](compose.ec2.yml) · [Release state and asset management](deploy/aws/sync.py)
 
 ## Strengths and limitations
 

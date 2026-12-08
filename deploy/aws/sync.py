@@ -91,6 +91,37 @@ def dvc_md5(path: Path) -> str:
     return match.group(1)
 
 
+def verify_dvc_file(path: Path, expected: str):
+    if not path.is_file():
+        raise RuntimeError(f'Missing DVC file: {path}')
+    with path.open('rb') as stream:
+        actual = hashlib.file_digest(stream, 'md5').hexdigest()
+    if actual != expected:
+        raise RuntimeError(f'DVC checksum mismatch for {path}: expected {expected}, got {actual}')
+
+
+def verify_dvc_checkout(pointer: Path):
+    started = time.monotonic()
+    expected = dvc_md5(pointer)
+    checkout = pointer.with_suffix('')
+    if expected.endswith('.dir'):
+        # DVC 3 stores the per-file checksums in this content-addressed manifest.
+        manifest_path = ROOT / '.dvc/cache/files/md5' / expected[:2] / expected[2:]
+        if not manifest_path.is_file():
+            raise RuntimeError(f'Missing DVC directory manifest for {pointer.name}')
+        manifest = manifest_path.read_bytes()
+        if hashlib.md5(manifest).hexdigest() != expected.removesuffix('.dir'):
+            raise RuntimeError(f'DVC directory manifest checksum mismatch for {pointer.name}')
+        for entry in json.loads(manifest):
+            relative = Path(entry['relpath'])
+            if relative.anchor or '..' in relative.parts:
+                raise RuntimeError(f'Invalid relative path in DVC directory manifest for {pointer.name}')
+            verify_dvc_file(checkout / relative, entry['md5'])
+    else:
+        verify_dvc_file(checkout, expected)
+    say(f'Verified DVC checksums for {checkout.name} in {time.monotonic() - started:.2f}s')
+
+
 def save_state(conn, state: dict):
     conn.execute('INSERT INTO public.movie_recs_deployment (id, state) VALUES (1, %s) '
                  'ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state', (Jsonb(state),))
@@ -279,14 +310,14 @@ def prepare_assets(s: dict, candidate: dict, restore: bool):
         # A separate mount leaves the existing container and rollback path intact.
         chroma_dest = assets / f"{candidate['chroma_md5']}-{uuid4().hex}"
 
-    targets = []
+    pulls = []
     if pull_artifacts:
-        targets.append(str(ARTIFACT_DVC.relative_to(ROOT)))
+        pulls.append(ARTIFACT_DVC)
     if chroma_error:
-        targets.append(str(CHROMA_DVC.relative_to(ROOT)))
+        pulls.append(CHROMA_DVC)
     if restore:
-        targets.append(str(BACKUP_DVC.relative_to(ROOT)))
-    if not targets:
+        pulls.append(BACKUP_DVC)
+    if not pulls:
         return
     dvc = [sys.executable, '-m', 'dvc']
     call([*dvc, 'config', '--local', 'cache.type', 'copy'])
@@ -295,13 +326,16 @@ def prepare_assets(s: dict, candidate: dict, restore: bool):
         for key, value in [('auth', 'basic'), ('user', s['DAGSHUB_USER']),
                            ('password', s['DAGSHUB_TOKEN'])]:
             call([*dvc, 'remote', 'modify', '--local', 'origin', key, value])
-        call([*dvc, 'pull', '--force', *targets])
+        call([*dvc, 'pull', '--force', *(str(pointer.relative_to(ROOT)) for pointer in pulls)])
         if chroma_error:
             src = CHROMA_DVC.with_suffix('')
             error = chroma_snapshot_error(src)
             if error:
                 raise RuntimeError(f'Invalid Chroma snapshot from DVC: {error}')
-            src.rename(chroma_dest)
+        for pointer in pulls:
+            verify_dvc_checkout(pointer)
+        if chroma_error:
+            CHROMA_DVC.with_suffix('').rename(chroma_dest)
             candidate['chroma_asset'] = chroma_dest.name
         if pull_artifacts:
             src = ARTIFACT_DVC.with_suffix('')
