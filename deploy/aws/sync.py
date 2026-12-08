@@ -271,27 +271,26 @@ def chroma_snapshot_error(path: Path) -> str | None:
     if not segments:
         return 'missing HNSW segments'
 
-    # Chroma 1.5.9's 64-bit persistent HNSW header starts with the version,
-    # level-0 offset, capacity, element count and record size.
-header = struct.Struct('<i6Q')
+    # Read the full 100-byte persistent HNSW header used by Chroma 1.5.9 on EC2.
+    header = struct.Struct('<i6QiI3QdQ')
     for segment in segments:
         try:
             with (segment / 'header.bin').open('rb') as file:
-                version, _, capacity, count, record_size, _, _ = header.unpack(file.read(header.size))
-            actual = (segment / 'data_level0.bin').stat().st_size
+                version, _, capacity, count, record_size, *_ = header.unpack(file.read(header.size))
         except (FileNotFoundError, struct.error):
-            return f'{segment.name}: missing or incomplete HNSW files'
+            return f'{segment.name}: missing or incomplete header.bin'
         if version != 1 or not 0 < count <= capacity or record_size == 0:
             return f'{segment.name}: invalid HNSW header'
-        expected = count * record_size
-        if actual < expected:
-            return f'{segment.name}/data_level0.bin is truncated ({actual} of {expected} bytes)'
-        for name in ('index_metadata.pickle', 'length.bin', 'link_lists.bin'):
+        for name, expected in (('data_level0.bin', count * record_size), ('length.bin', count * 4)):
             file = segment / name
             if not file.is_file():
                 return f'{segment.name}: missing {name}'
-            if name == 'length.bin' and file.stat().st_size < count * 4:
-                return f'{segment.name}/length.bin is truncated'
+            actual = file.stat().st_size
+            if actual < expected:
+                return f'{segment.name}/{name} is truncated ({actual} of {expected} bytes)'
+        for name in ('index_metadata.pickle', 'link_lists.bin'):
+            if not (segment / name).is_file():
+                return f'{segment.name}: missing {name}'
     return None
 
 
