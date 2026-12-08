@@ -40,10 +40,14 @@ class ArtifactTests(unittest.TestCase):
         segment = path / '4f0d37ab-f458-4563-a2a0-cd117a40fc63'
         segment.mkdir(parents=True)
         (path / 'chroma.sqlite3').touch()
-        (segment / 'header.bin').write_bytes(struct.pack('<IQQQQ', 1, 0, 10, 2, 20))
-        for name in ('index_metadata.pickle', 'length.bin', 'link_lists.bin'):
+        (segment / 'header.bin').write_bytes(
+            struct.pack('<i6QiI3QdQ', 1, 0, 10, 2, 20, 12, 4, 0, 0, 16, 32, 16, 0.36, 100)
+        )
+        (segment / 'length.bin').write_bytes(struct.pack('<2f', 1.0, 1.0))
+        for name in ('index_metadata.pickle', 'link_lists.bin'):
             (segment / name).touch()
         (segment / 'data_level0.bin').write_bytes(bytes(vector_bytes))
+        return segment
 
     def run_dvc(self, cmd):
         if 'pull' in cmd:
@@ -97,6 +101,19 @@ class ArtifactTests(unittest.TestCase):
             sync.prepare_assets(self.secrets, self.release, False)
         self.assertEqual(sync.chroma_asset(self.release), old.name)
         self.assertEqual(list(self.assets.glob('chroma-hash*')), [old])
+
+    def test_header_with_only_the_52_byte_prefix_is_rejected(self):
+        snapshot = self.assets / 'chroma-hash'
+        segment = self.write_snapshot(snapshot, 40)
+        header = segment / 'header.bin'
+        header.write_bytes(header.read_bytes()[:52])
+        self.assertIn('incomplete header.bin', sync.chroma_snapshot_error(snapshot))
+
+    def test_length_file_shorter_than_one_float_per_vector_is_rejected(self):
+        snapshot = self.assets / 'chroma-hash'
+        segment = self.write_snapshot(snapshot, 40)
+        (segment / 'length.bin').write_bytes(bytes(7))
+        self.assertIn('length.bin is truncated (7 of 8 bytes)', sync.chroma_snapshot_error(snapshot))
 
     def test_same_size_corruption_fails_checksum_verification_before_mounting_chroma(self):
         self.pulled_vectors = b'\x01' + bytes(39)
