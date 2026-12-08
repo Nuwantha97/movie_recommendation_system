@@ -3,6 +3,7 @@ import logging
 from collections import defaultdict
 from contextlib import AsyncExitStack
 
+from chromadb.errors import InternalError as ChromaInternalError
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app.config import settings
@@ -62,6 +63,13 @@ async def recommend(request: Request, req: RecommendRequest, response: Response)
                 out = await asyncio.to_thread(recommender.retrieve_and_rank, req)
         except EmptyQueryError as e:
             raise HTTPException(422, str(e))
+        except ChromaInternalError as e:
+            log.exception("Chroma vector search failed")
+            raise HTTPException(
+                503,
+                "Movie recommendations are temporarily unavailable.",
+                headers={"Cache-Control": "no-store"},
+            ) from e
         entry = {"req": req, "ranked": out["ranked"], "query": out["query"],
                  "warnings": out["warnings"], "pool_size": out["pool_size"],
                  "timings": out["timings"], "explanations": {},

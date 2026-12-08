@@ -9,10 +9,12 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
 from urllib.parse import quote
+from uuid import uuid4
 
 import psycopg
 from psycopg import sql
@@ -87,6 +89,37 @@ def dvc_md5(path: Path) -> str:
     if not match:
         raise RuntimeError(f'Cannot read DVC content hash from {path}')
     return match.group(1)
+
+
+def verify_dvc_file(path: Path, expected: str):
+    if not path.is_file():
+        raise RuntimeError(f'Missing DVC file: {path}')
+    with path.open('rb') as stream:
+        actual = hashlib.file_digest(stream, 'md5').hexdigest()
+    if actual != expected:
+        raise RuntimeError(f'DVC checksum mismatch for {path}: expected {expected}, got {actual}')
+
+
+def verify_dvc_checkout(pointer: Path):
+    started = time.monotonic()
+    expected = dvc_md5(pointer)
+    checkout = pointer.with_suffix('')
+    if expected.endswith('.dir'):
+        # DVC 3 stores the per-file checksums in this content-addressed manifest.
+        manifest_path = ROOT / '.dvc/cache/files/md5' / expected[:2] / expected[2:]
+        if not manifest_path.is_file():
+            raise RuntimeError(f'Missing DVC directory manifest for {pointer.name}')
+        manifest = manifest_path.read_bytes()
+        if hashlib.md5(manifest).hexdigest() != expected.removesuffix('.dir'):
+            raise RuntimeError(f'DVC directory manifest checksum mismatch for {pointer.name}')
+        for entry in json.loads(manifest):
+            relative = Path(entry['relpath'])
+            if relative.anchor or '..' in relative.parts:
+                raise RuntimeError(f'Invalid relative path in DVC directory manifest for {pointer.name}')
+            verify_dvc_file(checkout / relative, entry['md5'])
+    else:
+        verify_dvc_file(checkout, expected)
+    say(f'Verified DVC checksums for {checkout.name} in {time.monotonic() - started:.2f}s')
 
 
 def save_state(conn, state: dict):
@@ -230,23 +263,64 @@ def validate_database(s: dict, db: str):
         say(f'Validation passed: movies={movies:,}, tag_lookup={tags:,}')
 
 
+def chroma_snapshot_error(path: Path) -> str | None:
+    if not (path / 'chroma.sqlite3').is_file():
+        return 'missing chroma.sqlite3'
+    segments = [entry for entry in path.iterdir() if entry.is_dir() and re.fullmatch(
+        r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}', entry.name)]
+    if not segments:
+        return 'missing HNSW segments'
+
+    # Chroma 1.5.9's 64-bit persistent HNSW header starts with the version,
+    # level-0 offset, capacity, element count and record size.
+header = struct.Struct('<i6Q')
+    for segment in segments:
+        try:
+            with (segment / 'header.bin').open('rb') as file:
+                version, _, capacity, count, record_size, _, _ = header.unpack(file.read(header.size))
+            actual = (segment / 'data_level0.bin').stat().st_size
+        except (FileNotFoundError, struct.error):
+            return f'{segment.name}: missing or incomplete HNSW files'
+        if version != 1 or not 0 < count <= capacity or record_size == 0:
+            return f'{segment.name}: invalid HNSW header'
+        expected = count * record_size
+        if actual < expected:
+            return f'{segment.name}/data_level0.bin is truncated ({actual} of {expected} bytes)'
+        for name in ('index_metadata.pickle', 'length.bin', 'link_lists.bin'):
+            file = segment / name
+            if not file.is_file():
+                return f'{segment.name}: missing {name}'
+            if name == 'length.bin' and file.stat().st_size < count * 4:
+                return f'{segment.name}/length.bin is truncated'
+    return None
+
+
+def chroma_asset(release: dict) -> str:
+    return release.get('chroma_asset', release['chroma_md5'])
+
+
 def prepare_assets(s: dict, candidate: dict, restore: bool):
     # Each DVC pointer is checked out in this release, then atomically published.
     # Writable Chroma data must never share inodes with the DVC cache.
     assets = DATA / 'assets'
     assets.mkdir(mode=0o700, exist_ok=True)
+    artifact_dest = assets / candidate['artifact_md5']
+    chroma_dest = assets / chroma_asset(candidate)
+    pull_artifacts = not (artifact_dest / 'tag_matrix.npz').is_file()
+    chroma_error = chroma_snapshot_error(chroma_dest)
+    if chroma_error and chroma_dest.exists():
+        say(f'Replacing unusable Chroma snapshot {chroma_dest.name}: {chroma_error}')
+        # A separate mount leaves the existing container and rollback path intact.
+        chroma_dest = assets / f"{candidate['chroma_md5']}-{uuid4().hex}"
+
     pulls = []
-    for pointer, key, sentinel in (
-        (ARTIFACT_DVC, 'artifact_md5', 'tag_matrix.npz'),
-        (CHROMA_DVC, 'chroma_md5', 'chroma.sqlite3'),
-    ):
-        dest = assets / candidate[key]
-        if not (dest / sentinel).is_file():
-            pulls.append((pointer, dest, sentinel))
-    targets = [str(path.relative_to(ROOT)) for path, _, _ in pulls]
+    if pull_artifacts:
+        pulls.append(ARTIFACT_DVC)
+    if chroma_error:
+        pulls.append(CHROMA_DVC)
     if restore:
-        targets.append(str(BACKUP_DVC.relative_to(ROOT)))
-    if not targets:
+        pulls.append(BACKUP_DVC)
+    if not pulls:
         return
     dvc = [sys.executable, '-m', 'dvc']
     call([*dvc, 'config', '--local', 'cache.type', 'copy'])
@@ -255,12 +329,22 @@ def prepare_assets(s: dict, candidate: dict, restore: bool):
         for key, value in [('auth', 'basic'), ('user', s['DAGSHUB_USER']),
                            ('password', s['DAGSHUB_TOKEN'])]:
             call([*dvc, 'remote', 'modify', '--local', 'origin', key, value])
-        call([*dvc, 'pull', '--force', *targets])
-        for pointer, dest, sentinel in pulls:
-            src = pointer.with_suffix('')
-            if not (src / sentinel).is_file():
-                raise RuntimeError(f'Missing {sentinel} from {pointer.name}')
-            src.rename(dest)
+        call([*dvc, 'pull', '--force', *(str(pointer.relative_to(ROOT)) for pointer in pulls)])
+        if chroma_error:
+            src = CHROMA_DVC.with_suffix('')
+            error = chroma_snapshot_error(src)
+            if error:
+                raise RuntimeError(f'Invalid Chroma snapshot from DVC: {error}')
+        for pointer in pulls:
+            verify_dvc_checkout(pointer)
+        if chroma_error:
+            CHROMA_DVC.with_suffix('').rename(chroma_dest)
+            candidate['chroma_asset'] = chroma_dest.name
+        if pull_artifacts:
+            src = ARTIFACT_DVC.with_suffix('')
+            if not (src / 'tag_matrix.npz').is_file():
+                raise RuntimeError(f'Missing tag_matrix.npz from {ARTIFACT_DVC.name}')
+            src.rename(artifact_dest)
     finally:
         config.unlink(missing_ok=True)
         shutil.rmtree(ROOT / '.dvc/cache', ignore_errors=True)
@@ -280,7 +364,7 @@ def compose_env(s: dict, release: dict) -> dict:
         'SITE_ADDRESS': site, 'CORS_ORIGINS': release.get('origins', os.environ['CORS_ORIGINS']),
         'RELEASE_SHA': release['git_sha'],
         'ARTIFACT_PATH': str(DATA / 'assets' / release['artifact_md5']),
-        'CHROMA_PATH': str(DATA / 'assets' / release['chroma_md5']),
+        'CHROMA_PATH': str(DATA / 'assets' / chroma_asset(release)),
     }
 
 
@@ -340,9 +424,9 @@ def rollback(s: dict, state: dict):
 
 def cleanup(candidate: dict, previous: dict):
     keep = [item for item in (candidate, previous) if item.get('git_sha')]
-    hashes = {item[key] for item in keep for key in ('artifact_md5', 'chroma_md5')}
+    asset_names = {name for item in keep for name in (item['artifact_md5'], chroma_asset(item))}
     for path in (DATA / 'assets').iterdir():
-        if re.fullmatch(r'[a-f0-9]{32}\.dir', path.name) and path.name not in hashes:
+        if re.fullmatch(r'[a-f0-9]{32}\.dir(?:-[a-f0-9]{32})?', path.name) and path.name not in asset_names:
             shutil.rmtree(path)
     for path in RELEASES.iterdir():
         if re.fullmatch(r'[a-f0-9]{40}', path.name) and all(path.name != x['git_sha'] for x in keep):
@@ -369,8 +453,10 @@ def deploy(conn, s: dict):
                      artifact_md5=dvc_md5(ARTIFACT_DVC), chroma_md5=dvc_md5(CHROMA_DVC),
                      app_user=s['RDS_APP_USER'], app_password_sha256=digest, site=os.environ['SITE_ADDRESS'],
                      origins=os.environ['CORS_ORIGINS'])
-    env = compose_env(s, candidate)
+    if candidate['chroma_md5'] == state.get('chroma_md5'):
+        candidate['chroma_asset'] = chroma_asset(state)
     prepare_assets(s, candidate, restore)
+    env = compose_env(s, candidate)
     if restore:
         provision_role(s)
         restore_dump(s, target)

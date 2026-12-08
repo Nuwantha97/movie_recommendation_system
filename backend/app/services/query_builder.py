@@ -13,7 +13,7 @@ from sklearn.preprocessing import normalize
 from app.config import settings
 from app.db import queries
 from app.schemas import RecommendRequest
-from app.stores import artifacts, chroma, text_embedder
+from app.stores import artifacts, text_embedder
 from app.services.soup import TIERS, build_tier_docs, squash
 
 log = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ def _exact_tag_part(chips: list[dict], has_movie_tags: bool):
 def _plot_centroid(movie_ids: list[int]):
     if not movie_ids:
         return None, []
-    embs = chroma.get_plot_embeddings(movie_ids)                  # {id: np.ndarray}
+    embs = artifacts.get_plot_embeddings(movie_ids)
     missing = [i for i in movie_ids if i not in embs]
 
     # Suppress boilerplate plots from centroid calculation

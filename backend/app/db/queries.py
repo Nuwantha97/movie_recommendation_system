@@ -215,7 +215,7 @@ def search_movies(pool: ConnectionPool, q: str, limit: int) -> list[dict]:
         return conn.execute(statement, params).fetchall()
 
 
-SEARCH_SQL_FAST = """
+TAG_SEARCH_PER_TYPE_SQL = """
 SELECT t.tag_type, t.name, t.movie_count
 FROM unnest(%(types)s::text[]) AS ty(tag_type)
 CROSS JOIN LATERAL (
@@ -223,26 +223,33 @@ CROSS JOIN LATERAL (
     FROM tag_lookup
     WHERE tag_type = ty.tag_type
       AND length(name) BETWEEN 1 AND 100
-      AND lower(name) LIKE %(contains)s
-    ORDER BY (lower(name) LIKE %(prefix)s) DESC, length(name), name
+      AND {matches}
+    ORDER BY (lower(name) LIKE %(prefix)s) DESC, {rank_value} {rank_direction}, name
     LIMIT %(per_type)s
 ) t
 """
 
-SEARCH_SQL_FUZZY = """
-SELECT t.tag_type, t.name, t.movie_count
-FROM unnest(%(types)s::text[]) AS ty(tag_type)
-CROSS JOIN LATERAL (
-    SELECT tag_type, name, movie_count
+TAG_SEARCH_SHARED_SQL = """
+WITH candidates AS MATERIALIZED (
+    SELECT tag_type, name, movie_count,
+           lower(name) LIKE %(prefix)s AS is_prefix,
+           {rank_value} AS match_rank
     FROM tag_lookup
-    WHERE tag_type = ty.tag_type
+    WHERE tag_type = ANY(%(types)s::text[])
       AND length(name) BETWEEN 1 AND 100
-      AND (lower(name) LIKE %(contains)s OR lower(name) %% %(q)s::text)
-    ORDER BY (lower(name) LIKE %(prefix)s) DESC,
-             similarity(lower(name), %(q)s::text) DESC,
-             name
-    LIMIT %(per_type)s
-) t
+      AND {matches}
+), ranked AS (
+    SELECT tag_type, name, movie_count,
+           row_number() OVER (
+               PARTITION BY tag_type ORDER BY is_prefix DESC, match_rank {rank_direction}, name
+           ) AS position
+    FROM candidates
+)
+SELECT ranked.tag_type, ranked.name, ranked.movie_count
+FROM unnest(%(types)s::text[]) WITH ORDINALITY AS requested(tag_type, category_order)
+JOIN ranked USING (tag_type)
+WHERE ranked.position <= %(per_type)s
+ORDER BY requested.category_order, ranked.position
 """
 
 
@@ -258,7 +265,15 @@ def search_tags(pool: ConnectionPool, q: str, type_list: list[str], per_type: in
         "types": type_list,
         "per_type": per_type,
     }
-    sql = SEARCH_SQL_FUZZY if len(q) >= 5 else SEARCH_SQL_FAST
+    matches = "lower(name) LIKE %(contains)s"
+    rank_value, rank_direction = "length(name)", "ASC"
+    if len(q) >= 5:
+        matches = f"({matches} OR lower(name) %% %(q)s::text)"
+        rank_value, rank_direction = "similarity(lower(name), %(q)s::text)", "DESC"
+
+    # Share the scan across categories for autocomplete terms of at least three characters.
+    template = TAG_SEARCH_SHARED_SQL if len(q) >= 3 and len(type_list) > 1 else TAG_SEARCH_PER_TYPE_SQL
+    sql = template.format(matches=matches, rank_value=rank_value, rank_direction=rank_direction)
     with pool.connection() as conn:
         return conn.execute(sql, params).fetchall()
 

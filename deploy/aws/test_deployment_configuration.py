@@ -1,7 +1,9 @@
 """Exercise release decisions without AWS credentials or a running database."""
 import hashlib
+import json
 import os
 from pathlib import Path
+import struct
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import MagicMock, patch
@@ -14,36 +16,99 @@ original_start_and_check = sync.start_and_check
 
 
 class ArtifactTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        data = self.root / 'data'
+        self.assets = data / 'assets'
+        artifacts = self.assets / 'artifacts-hash'
+        artifacts.mkdir(parents=True)
+        (artifacts / 'tag_matrix.npz').touch()
+        (self.root / '.dvc').mkdir()
+        self.chroma = self.root / 'backend/chroma_data.dvc'
+        self.chroma.parent.mkdir()
+        self.backup = self.root / 'database/moviedb.sql.gz.dvc'
+        self.backup.parent.mkdir()
+        self.secrets = dict(DAGSHUB_USER='user', DAGSHUB_TOKEN='token')
+        self.release = dict(artifact_md5='artifacts-hash', chroma_md5='chroma-hash')
+        self.pulled_vectors = bytes(40)
+        self.pulled_backup = None
+        self.enterContext(patch.multiple(sync, ROOT=self.root, DATA=data, CHROMA_DVC=self.chroma,
+                                         BACKUP_DVC=self.backup))
+        self.command = self.enterContext(patch.object(sync, 'call', side_effect=self.run_dvc))
+
+    def write_snapshot(self, path, vector_bytes):
+        segment = path / '4f0d37ab-f458-4563-a2a0-cd117a40fc63'
+        segment.mkdir(parents=True)
+        (path / 'chroma.sqlite3').touch()
+        (segment / 'header.bin').write_bytes(struct.pack('<IQQQQ', 1, 0, 10, 2, 20))
+        for name in ('index_metadata.pickle', 'length.bin', 'link_lists.bin'):
+            (segment / name).touch()
+        (segment / 'data_level0.bin').write_bytes(bytes(vector_bytes))
+
+    def run_dvc(self, cmd):
+        if 'pull' in cmd:
+            targets = [str(self.chroma.relative_to(self.root))]
+            if self.pulled_backup is not None:
+                targets.append(str(self.backup.relative_to(self.root)))
+                expected = hashlib.md5(b'postgres').hexdigest()
+                self.backup.write_text(f'outs:\n- md5: {expected}\n')
+                self.backup.with_suffix('').write_bytes(self.pulled_backup)
+            self.assertEqual(cmd[cmd.index('pull') + 1:], ['--force', *targets])
+            checkout = self.chroma.with_suffix('')
+            self.write_snapshot(checkout, 40)
+            entries = [{'relpath': path.relative_to(checkout).as_posix(),
+                        'md5': hashlib.md5(path.read_bytes()).hexdigest()}
+                       for path in sorted(checkout.rglob('*')) if path.is_file()]
+            manifest = json.dumps(entries).encode('utf-8')
+            digest = hashlib.md5(manifest).hexdigest()
+            cache = self.root / '.dvc/cache/files/md5' / digest[:2]
+            cache.mkdir(parents=True)
+            (cache / f'{digest[2:]}.dir').write_bytes(manifest)
+            self.chroma.write_text(f'outs:\n- md5: {digest}.dir\n')
+            next(checkout.glob('*/data_level0.bin')).write_bytes(self.pulled_vectors)
+        else:
+            (self.root / '.dvc/config.local').touch()
+
     def test_chroma_update_downloads_only_changed_pointer_and_reuses_artifacts(self):
-        with TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            data = root / 'data'
-            artifacts = data / 'assets' / 'artifacts-hash'
-            artifacts.mkdir(parents=True)
-            (artifacts / 'tag_matrix.npz').touch()
-            (root / '.dvc').mkdir()
-            model = root / 'backend/artifacts/v1.dvc'
-            chroma = root / 'backend/chroma_data.dvc'
-            model.parent.mkdir(parents=True)
-            model.touch()
-            chroma.touch()
-            def run(cmd):
-                if 'pull' in cmd:
-                    self.assertEqual(cmd[cmd.index('pull') + 1:], ['--force', str(chroma.relative_to(root))])
-                    out = chroma.with_suffix('')
-                    out.mkdir()
-                    (out / 'chroma.sqlite3').touch()
-                else:
-                    (root / '.dvc/config.local').touch()
-            with patch.multiple(sync, ROOT=root, DATA=data, ARTIFACT_DVC=model, CHROMA_DVC=chroma), \
-                 patch.object(sync, 'call', side_effect=run) as command:
-                release = dict(artifact_md5='artifacts-hash', chroma_md5='chroma-hash')
-                sync.prepare_assets(dict(DAGSHUB_USER='user', DAGSHUB_TOKEN='token'), release, False)
-                self.assertTrue((data / 'assets/chroma-hash/chroma.sqlite3').is_file())
-                self.assertFalse((root / '.dvc/config.local').exists())
-                command.reset_mock()
-                sync.prepare_assets({}, release, False)
-                command.assert_not_called()
+        sync.prepare_assets(self.secrets, self.release, False)
+        self.assertIsNone(sync.chroma_snapshot_error(self.assets / 'chroma-hash'))
+        self.assertFalse((self.root / '.dvc/config.local').exists())
+        self.command.reset_mock()
+        sync.prepare_assets({}, self.release, False)
+        self.command.assert_not_called()
+
+    def test_truncated_mounted_snapshot_gets_a_complete_replacement_at_a_new_path(self):
+        old = self.assets / 'chroma-hash'
+        self.write_snapshot(old, 21)
+        sync.prepare_assets(self.secrets, self.release, False)
+        new = self.assets / sync.chroma_asset(self.release)
+        self.assertNotEqual(old, new)
+        self.assertIn('is truncated', sync.chroma_snapshot_error(old))
+        self.assertIsNone(sync.chroma_snapshot_error(new))
+        self.command.reset_mock()
+        sync.prepare_assets({}, self.release, False)
+        self.command.assert_not_called()
+
+    def test_truncated_download_is_rejected_before_it_can_replace_the_mount(self):
+        old = self.assets / 'chroma-hash'
+        self.write_snapshot(old, 21)
+        self.pulled_vectors = bytes(19)
+        with self.assertRaisesRegex(RuntimeError, 'Invalid Chroma snapshot from DVC.*truncated'):
+            sync.prepare_assets(self.secrets, self.release, False)
+        self.assertEqual(sync.chroma_asset(self.release), old.name)
+        self.assertEqual(list(self.assets.glob('chroma-hash*')), [old])
+
+    def test_same_size_corruption_fails_checksum_verification_before_mounting_chroma(self):
+        self.pulled_vectors = b'\x01' + bytes(39)
+        with self.assertRaisesRegex(RuntimeError, r'DVC checksum mismatch for .*data_level0\.bin'):
+            sync.prepare_assets(self.secrets, self.release, False)
+        self.assertFalse((self.assets / 'chroma-hash').exists())
+
+    def test_backup_checksum_failure_prevents_publishing_verified_chroma(self):
+        self.pulled_backup = b'corrupted'
+        with self.assertRaisesRegex(RuntimeError, r'DVC checksum mismatch for .*moviedb\.sql\.gz'):
+            sync.prepare_assets(self.secrets, self.release, True)
+        self.assertFalse((self.assets / 'chroma-hash').exists())
 
 
 class CloudflareTests(unittest.TestCase):
@@ -114,6 +179,21 @@ class DeploymentTests(unittest.TestCase):
         self.assertFalse(restore)
         self.assertEqual(candidate['active_db'], self.old['active_db'])
         self.assertEqual(candidate['chroma_md5'], sync.dvc_md5(sync.CHROMA_DVC))
+
+    def test_deploy_mounts_the_repaired_asset_and_reuses_it_on_the_next_release(self):
+        self.old['chroma_md5'] = sync.dvc_md5(sync.CHROMA_DVC)
+        self.old['chroma_asset'] = self.old['chroma_md5'] + '-' + '3' * 32
+        self.load_state.return_value = self.old
+        repaired = self.old['chroma_md5'] + '-' + '4' * 32
+
+        def prepare(secrets, candidate, restore):
+            self.assertEqual(candidate['chroma_asset'], self.old['chroma_asset'])
+            candidate['chroma_asset'] = repaired
+
+        self.prepare_assets.side_effect = prepare
+        sync.deploy(self.conn, self.secrets)
+        self.assertEqual(Path(self.start_and_check.call_args.args[1]['CHROMA_PATH']).name, repaired)
+        self.assertEqual(self.save_state.call_args.args[1]['chroma_asset'], repaired)
 
     def test_changed_dump_and_failed_health_roll_back(self):
         self.old['backup_md5'] = '0' * 32

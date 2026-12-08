@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+
 import numpy as np
 
 from app.schemas import RecommendRequest
@@ -11,6 +13,14 @@ class TestMissingPlotEmbedding(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         artifacts.load_all()
+
+    def test_seed_centroid_uses_plot_artifact_when_chroma_vectors_are_unreadable(self):
+        seed = 984586
+        vector = artifacts.get_plot_embeddings([seed])[seed]
+        with patch("app.stores.chroma.get_plot_embeddings", side_effect=AssertionError("Unexpected Chroma read")):
+            centroid, missing = query_builder._plot_centroid([seed])
+        self.assertEqual(missing, [])
+        np.testing.assert_allclose(centroid, vector / np.linalg.norm(vector), atol=1e-6)
 
     def test_missing_plot_embedding_scoring(self):
         """Verify movies missing from the plot memmap have plot_ok=False and no zero-penalty on tag score."""
