@@ -59,12 +59,10 @@ class RecommendRequest(BaseModel):
 
     @model_validator(mode="after")
     def check(self):
-        if not self.movie_ids and not self.tags and not self.plot_text:
-            raise ValueError("Provide at least one of movie_ids, tags, or plot_text")
+        if not self.movie_ids and not self.plot_text:
+            raise ValueError("Provide at least one movie ID or a plot description")
         if self.date_from and self.date_to and self.date_from > self.date_to:
             raise ValueError("date_from must be <= date_to")
-        if not self.movie_ids and not self.plot_text:
-            self.tag_weight = 1.0  # no plot query exists
         return self
 
     @property

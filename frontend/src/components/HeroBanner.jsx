@@ -8,7 +8,7 @@ export default function HeroBanner() {
       <div className="hero-content">
         <p className="hero-kicker"><span aria-hidden="true" />Two signals. Infinite stories.</p>
         <h1 id="discovery-title">Discover similar movies <em>you’ll love.</em></h1>
-        <p className="hero-description">Start with a film you love, a story you want to see, or the themes you keep coming back to.</p>
+        <p className="hero-description">Start with a film you love or a story you want to see. Add tags to refine your search.</p>
       </div>
     </section>
   );

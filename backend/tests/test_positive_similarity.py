@@ -7,6 +7,9 @@ from app.services import candidates, query_builder
 from app.stores import artifacts, meta_index
 
 
+PLOT = "A family searches for missing memories in a small coastal town."
+
+
 class TestPositiveSimilarity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -19,10 +22,11 @@ class TestPositiveSimilarity(unittest.TestCase):
         close_pool()
 
     def test_rare_chip_query_no_cap_warning_and_bounded_pool(self):
-        """A chips-only query with a rare director (fewer than k movies with overlap)
+        """A fully tag-weighted query with a rare director (fewer than k movies with overlap)
         returns a pool no larger than the number of positive-similarity movies
         and logs no cap warning."""
         req = RecommendRequest(
+            plot_text=PLOT,
             tags=[TagIn(tag_type="director", name="Aarne Tarkas")],
             tag_weight=1.0,
         )
@@ -60,6 +64,7 @@ class TestPositiveSimilarity(unittest.TestCase):
     def test_matvec_tag_strictly_positive_similarity(self):
         """Direct test on _matvec_tag to ensure kth <= 0 never includes 0-score ties."""
         req = RecommendRequest(
+            plot_text=PLOT,
             tags=[TagIn(tag_type="director", name="Aarne Tarkas")],
             tag_weight=1.0,
         )

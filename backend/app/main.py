@@ -52,7 +52,7 @@ def _warmup() -> None:
         RecommendRequest(movie_ids=rng.choice(all_ids, size=3, replace=False).tolist(), tag_weight=0.5),
         RecommendRequest(movie_ids=rng.choice(all_ids, size=3, replace=False).tolist(), tag_weight=0.5),
         RecommendRequest(movie_ids=fixed_seeds, plot_text="A dramatic story of crime, family loyalty, and redemption.", tag_weight=0.5),
-        RecommendRequest(tags=[TagIn(tag_type="genres", name="Drama")], tag_weight=1.0),
+        RecommendRequest(movie_ids=fixed_seeds, tags=[TagIn(tag_type="genres", name="Drama")], tag_weight=1.0),
     ]
 
     successes = 0

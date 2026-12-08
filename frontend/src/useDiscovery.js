@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isAbort, recommend, recommendExplanations, recommendPage } from "./api";
-import { buildRequest, INITIAL_QUERY, TOP_N, withinSelectionLimits } from "./query";
+import { buildRequest, hasPlotQuery, INITIAL_QUERY, SEARCH_INPUT_REQUIRED, TOP_N, withinSelectionLimits } from "./query";
 
 const RESULTS_KEY = "mf_last_results";
 const MOVIE_PREFIX = "mf_movie_";
@@ -25,6 +25,14 @@ function writeStorage(key, data) {
     sessionStorage.setItem(key, JSON.stringify(data));
   } catch {
     // Results are still available in memory.
+  }
+}
+
+function removeStoredResults() {
+  try {
+    sessionStorage.removeItem(RESULTS_KEY);
+  } catch {
+    // Results are still cleared in memory.
   }
 }
 
@@ -57,7 +65,11 @@ export default function useDiscovery() {
       if (!active.current && cached?.body && cached.total > 0) {
         const submittedQuery = cached.submittedQuery ?? restoredQuery(cached.body);
         setQuery(submittedQuery);
-        setState({ ...IDLE, ...cached, submittedQuery, status: "done" });
+        if (hasPlotQuery(submittedQuery)) {
+          setState({ ...IDLE, ...cached, submittedQuery, status: "done" });
+        } else {
+          removeStoredResults();
+        }
       }
     });
     return () => {
@@ -125,6 +137,7 @@ export default function useDiscovery() {
       if (!withinSelectionLimits(submittedQuery)) {
         throw new Error("This search exceeds the selection limits. Choose fewer items and search again.");
       }
+      if (!hasPlotQuery(submittedQuery)) throw new Error(SEARCH_INPUT_REQUIRED);
       const result = await recommend(body, signal);
       if (signal.aborted) return;
       const search = {
@@ -174,11 +187,7 @@ export default function useDiscovery() {
     active.current?.controller.abort();
     active.current = null;
     setState(IDLE);
-    try {
-      sessionStorage.removeItem(RESULTS_KEY);
-    } catch {
-      // The in-memory result has already been cleared.
-    }
+    removeStoredResults();
   }
 
   function clearBackendError(field) {

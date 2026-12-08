@@ -5,7 +5,7 @@ import Modal from "./Modal";
 import MoviePoster from "./MoviePoster";
 import { searchLanguages, searchMovies, searchTags } from "../api";
 import { GENRES, TAG_LABELS, languageName } from "../constants";
-import { addSelection, canSubmit, dateRangeInvalid, getPlotTextError, SELECTION_LIMITS } from "../query";
+import { addSelection, canSubmit, dateRangeInvalid, getPlotTextError, SEARCH_INPUT_REQUIRED, SELECTION_LIMITS } from "../query";
 
 const FEATURED_MOVIES = [
   { id: 16254, title: "Inception", year: 2010, poster_path: "/xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg" },
@@ -35,7 +35,7 @@ function resetAdvanced(query) {
 function AdvancedFilters({ query, setQuery, backendErrors, onClearBackendError }) {
   const patch = (values) => setQuery((current) => ({ ...current, ...values }));
   const plotInactive = query.movies.length === 0 && !query.plotText.trim();
-  const tagPercent = plotInactive ? 100 : Math.round(query.tagWeight * 100);
+  const tagPercent = Math.round(query.tagWeight * 100);
   const dateError = dateRangeInvalid(query) ? "The start date must be on or before the end date." : backendErrors.date_from || backendErrors.date_to;
 
   function updateDate(field, value) {
@@ -106,11 +106,11 @@ function AdvancedFilters({ query, setQuery, backendErrors, onClearBackendError }
         <label htmlFor="weight">Signal balance</label>
         <div className="slider-labels"><span>{100 - tagPercent}% Plot</span><span>{tagPercent}% Tags</span></div>
         <input id="weight" type="range" min="0" max="1" step="0.05"
-          value={plotInactive ? 1 : query.tagWeight} disabled={plotInactive}
-          aria-valuetext={plotInactive ? "Tags only, plot inactive" : `${100 - tagPercent}% plot, ${tagPercent}% tags`}
+          value={query.tagWeight} disabled={plotInactive}
+          aria-valuetext={`${100 - tagPercent}% plot, ${tagPercent}% tags`}
           aria-describedby="weight-help" onChange={(event) => patch({ tagWeight: Number(event.target.value) })} />
         <p className="note" id="weight-help">{plotInactive
-          ? "Plot is inactive. Add a movie or describe a plot to adjust the balance."
+          ? "Add a movie or describe a plot to adjust the balance."
           : "Choose how much each similarity contributes to the ranking."}</p>
       </div>
     </div>
@@ -197,7 +197,7 @@ export default function QueryPanel({
           if (ready && !loading) onSubmit();
         }}>
           <div className="search-heading">
-            <div><h2 id="search-title" tabIndex={-1}>Create your discovery</h2><p>Find movies by title, plot, or theme.</p></div>
+            <div><h2 id="search-title" tabIndex={-1}>Create your discovery</h2><p>Start with a movie or a plot description.</p></div>
             <button type="button" className="text-button" disabled={loading} onClick={() => {
               onClearAll();
               setResetKey((value) => value + 1);
@@ -242,7 +242,7 @@ export default function QueryPanel({
             </button>
           </div>
           {!ready && !plotError && <p className={dateRangeInvalid(query) ? "note error search-hint" : "note search-hint"}>
-            {dateRangeInvalid(query) ? "Open Filters to correct the release date range." : "Add a movie, describe a plot, or choose tags in Filters."}
+            {dateRangeInvalid(query) ? "Open Filters to correct the release date range." : SEARCH_INPUT_REQUIRED}
           </p>}
         </form>
 

@@ -28,7 +28,7 @@ export function DiscoveryGuide({ onNavigate }) {
       <SignalCards />
       <a className="text-link" href="/how-it-works" onClick={onNavigate}>Explore the recommendation engine <span aria-hidden="true">→</span></a>
       <h2>Frequently asked questions</h2>
-      <details><summary>Can I find movies by plot alone?</summary><p>Yes. Enter a plot description of at least 30 characters. You can also start with a favorite movie or a tag.</p></details>
+      <details><summary>Can I find movies by plot alone?</summary><p>Yes. Enter a plot description of at least 30 characters. You can also start with a favorite movie and add tags to refine either kind of search.</p></details>
       <details><summary>How do I narrow the results?</summary><p>Open Filters and choose original languages, genres, or release dates. Multiple genres or languages match any selected value within that filter.</p></details>
       <details><summary>What does the match score mean?</summary><p>It combines the available plot and tag similarities for your search. Higher scores indicate a closer match on those signals.</p></details>
     </section>
@@ -51,7 +51,7 @@ function About({ onNavigate }) {
   return (
     <>
       <PublicIntro title="About DualLens" onNavigate={onNavigate}>
-        Find your next movie from a film you love, a story you want to see, or a theme you keep coming back to.
+        Find your next movie from a film you love or a story you want to see. Add tags to refine your results by theme, cast, or director.
       </PublicIntro>
 
       <section className="public-section" aria-labelledby="about-signals">
@@ -85,7 +85,7 @@ function Method({ onNavigate }) {
   return (
     <>
       <PublicIntro title="How DualLens works" onNavigate={onNavigate}>
-        Start with a favorite movie, a plot description, or a tag. Choose what matters most and see which films share those qualities.
+        Start with a favorite movie, a plot description, or both. Add tags to emphasize the qualities you want to find.
       </PublicIntro>
 
       <div className="method-layout">
@@ -125,7 +125,7 @@ function Method({ onNavigate }) {
             <h3>Match scores</h3>
             <p>The combined score ranges from 0 to 1. It reflects weighted plot and tag similarity. A missing component can be shown as unavailable, and the score cannot predict how much you’ll enjoy a film.</p>
             <h3>Tags and filters</h3>
-            <p>With a tag-only search, plot matching is inactive. Within genre or language, any selected value can match. Each filter group must match, and a release date filter excludes films with no known date.</p>
+            <p>Tags help rank the results after you add a movie or a plot description. Within genre or language, any selected value can match. Each filter group must match, and a release date filter excludes films with no known date.</p>
             <h3>Generated explanations</h3>
             <p>Google Gemini can write a short explanation after DualLens has ranked the movies. Explanations can be incomplete or inaccurate.</p>
           </div>

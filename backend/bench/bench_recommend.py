@@ -101,9 +101,10 @@ def get_cases() -> dict[str, dict]:
             ),
         },
         "c": {
-            "description": "filters only, no movies (small branch)",
+            "description": "plot description and genre tag with language and genre filters (small branch)",
             "is_slow": False,
             "request": RecommendRequest(
+                plot_text="A young traveler follows a mysterious creature into a hidden world.",
                 tags=[TagIn(tag_type="genres", name="Animation")],
                 original_language=["ja"],
                 genres=["Animation"],

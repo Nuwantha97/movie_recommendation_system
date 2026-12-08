@@ -4,7 +4,7 @@ export const REPOSITORY = "https://github.com/dilminidasunika/movie_recommendati
 export const PUBLIC_PAGES = {
   "/": {
     title: "DualLens – Find Similar Movies & Movie Recommendations",
-    description: "Find similar movies with DualLens. Discover films by your favorite movies, plot descriptions, genres and keywords using a dual-signal recommendation engine.",
+    description: "Find similar movies with DualLens. Start with a favorite movie or a plot description, then refine your search with genres and keywords.",
   },
   "/about": {
     title: "About DualLens | Movie Discovery",

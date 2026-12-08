@@ -31,9 +31,11 @@ class TestCatalogSearch(unittest.TestCase):
 
     def test_catalog_only_director_respects_filters(self):
         tag = {"tag_type": "director", "name": "강경화"}
-        matches = retrieve_and_rank(RecommendRequest(tags=[tag]))["ranked"]
+        plot = "A family searches for missing memories in a small coastal town."
+        search = RecommendRequest(plot_text=plot, tags=[tag], tag_weight=1.0)
+        matches = retrieve_and_rank(search)["ranked"]
         movie = next(r for r in matches if r["movie_id"] == 1115566)
         self.assertEqual(movie["tag_score"], 1)
-        self.assertIsNone(movie["plot_score"])
-        filtered = RecommendRequest(tags=[tag], original_language=["en"])
+        self.assertEqual(movie["final_score"], 1)
+        filtered = RecommendRequest(plot_text=plot, tags=[tag], tag_weight=1.0, original_language=["en"])
         self.assertNotIn(1115566, [r["movie_id"] for r in retrieve_and_rank(filtered)["ranked"]])

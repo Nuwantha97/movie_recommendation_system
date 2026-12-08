@@ -13,8 +13,8 @@ test("the homepage sends the established recommendation payloads", () => {
   const movies = [{ id: 16254 }];
   assert.deepEqual(buildRequest({ ...INITIAL_QUERY, movies }), { tag_weight: 0.5, top_n: 20, movie_ids: [16254] });
   assert.deepEqual(buildRequest({ ...INITIAL_QUERY, plotText: plot }), { tag_weight: 0.5, top_n: 20, plot_text: plot });
-  assert.deepEqual(buildRequest({ ...INITIAL_QUERY, tags: director, tagWeight: 0 }), {
-    tag_weight: 1, top_n: 20, tags: director,
+  assert.deepEqual(buildRequest({ ...INITIAL_QUERY, movies, tags: director, tagWeight: 1 }), {
+    tag_weight: 1, top_n: 20, movie_ids: [16254], tags: director,
   });
   assert.deepEqual(buildRequest({ ...INITIAL_QUERY, plotText: plot, genres: ["Science Fiction"] }), {
     tag_weight: 0.5, top_n: 20, plot_text: plot,
@@ -37,7 +37,12 @@ test("the homepage sends the established recommendation payloads", () => {
 test("plot bounds, dates, eligible inputs and all four selection limits are preserved", () => {
   assert.equal(canSubmit(INITIAL_QUERY), false);
   assert.equal(canSubmit({ ...INITIAL_QUERY, languages: ["en"] }), false);
-  assert.equal(canSubmit({ ...INITIAL_QUERY, tags: [{ tag_type: "keywords", name: "dream" }] }), true);
+  const tags = [{ tag_type: "keywords", name: "dream" }];
+  assert.equal(canSubmit({ ...INITIAL_QUERY, tags }), false);
+  assert.equal(canSubmit({ ...INITIAL_QUERY, tags, plotText: "   " }), false);
+  assert.equal(canSubmit({ ...INITIAL_QUERY, genres: ["Science Fiction"] }), false);
+  assert.equal(canSubmit({ ...INITIAL_QUERY, tags, movies: [{ id: 16254 }] }), true);
+  assert.equal(canSubmit({ ...INITIAL_QUERY, tags, plotText: plot }), true);
   assert.equal(canSubmit({ ...INITIAL_QUERY, plotText: "x".repeat(29) }), false);
   assert.equal(canSubmit({ ...INITIAL_QUERY, plotText: "x".repeat(30) }), true);
   assert.equal(canSubmit({ ...INITIAL_QUERY, plotText: "x".repeat(1000) }), true);

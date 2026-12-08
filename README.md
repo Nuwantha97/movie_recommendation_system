@@ -1,6 +1,6 @@
 # DualLens Movie Recommendation System
 
-[DualLens](https://duallens-movies.app/) helps you find films by what happens in the story and by details such as cast, director, genre, and keywords. Start with a movie you like, choose a tag, or describe a plot in your own words. For example, if you like *Interstellar*, you can give more weight to plot to look for similar stories, or more weight to tags to favor films that share its cast, creators, or genres.
+[DualLens](https://duallens-movies.app/) helps you find films by what happens in the story and by details such as cast, director, genre, and keywords. Start with a movie you like or describe a plot in your own words. You can combine both and add tags to refine the results. For example, if you like *Interstellar*, you can give more weight to plot to look for similar stories, or more weight to tags to favor films that share its cast, creators, or genres.
 
 ## How recommendations work
 

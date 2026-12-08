@@ -43,39 +43,39 @@ class TestPlotTextSchema(unittest.TestCase):
         self.assertEqual(req.plot_text, req.plot_text.strip())
 
     def test_whitespace_empty_treated_as_none(self):
-        # Empty or whitespace-only without other fields raises error
         with self.assertRaises(ValidationError):
             RecommendRequest(plot_text="    ")
-
-        # If tags are provided, whitespace-only plot_text becomes None without error
-        req = RecommendRequest(tags=[TagIn(tag_type="genres", name="Action")], plot_text="   \n\t  ")
+        req = RecommendRequest(movie_ids=[238], plot_text="   \n\t  ")
         self.assertIsNone(req.plot_text)
 
     def test_empty_request_rejected(self):
         with self.assertRaises(ValidationError) as ctx:
             RecommendRequest()
-        self.assertIn("Provide at least one of movie_ids, tags, or plot_text", str(ctx.exception))
+        self.assertIn("Provide at least one movie ID or a plot description", str(ctx.exception))
+
+    def test_tags_need_a_movie_or_plot(self):
+        tags = [TagIn(tag_type="genres", name="Action")]
+        for plot_text in (None, "   \n\t  "):
+            with self.subTest(plot_text=plot_text), self.assertRaises(ValidationError) as ctx:
+                RecommendRequest(tags=tags, genres=["Action"], plot_text=plot_text)
+            self.assertIn("Provide at least one movie ID or a plot description", str(ctx.exception))
 
     def test_tag_weight_rule(self):
-        # 1. Tags only: tag_weight forced to 1.0
-        req_tags = RecommendRequest(tags=[TagIn(tag_type="genres", name="Action")], tag_weight=0.4)
-        self.assertEqual(req_tags.tag_weight, 1.0)
-
-        # 2. Text only: tag_weight preserved
         req_text = RecommendRequest(plot_text="A suspenseful mystery thriller about a detective" * 2, tag_weight=0.3)
         self.assertEqual(req_text.tag_weight, 0.3)
 
-        # 3. Movies only: tag_weight preserved
         req_movies = RecommendRequest(movie_ids=[238], tag_weight=0.7)
         self.assertEqual(req_movies.tag_weight, 0.7)
 
-        # 4. Text + Movies: tag_weight preserved
         req_both = RecommendRequest(
             movie_ids=[238],
             plot_text="A suspenseful mystery thriller about a detective" * 2,
             tag_weight=0.45,
         )
         self.assertEqual(req_both.tag_weight, 0.45)
+
+        req_with_tags = RecommendRequest(movie_ids=[238], tags=[TagIn(tag_type="genres", name="Action")], tag_weight=1.0)
+        self.assertEqual(req_with_tags.tag_weight, 1.0)
 
 
 class TestPlotQueryVector(unittest.TestCase):

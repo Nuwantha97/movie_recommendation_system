@@ -11,6 +11,7 @@ export const INITIAL_QUERY = {
 
 export const TOP_N = 20;
 export const SELECTION_LIMITS = { movies: 10, tags: 20, genres: 6, languages: 10 };
+export const SEARCH_INPUT_REQUIRED = "Add a movie or describe a plot to start your search.";
 
 export function addSelection(query, field, item) {
   const selected = query[field];
@@ -49,30 +50,22 @@ export function hasPlotQuery(q) {
   return hasMovies || hasPlotText;
 }
 
-// Backend rule: require at least one of movie_ids, tags, or plot_text.
 export function canSubmit(q) {
   if (!withinSelectionLimits(q)) return false;
   if (dateRangeInvalid(q)) return false;
   if (getPlotTextError(q.plotText)) return false;
-  const hasMovies = Boolean(q.movies && q.movies.length > 0);
-  const hasTags = Boolean(q.tags && q.tags.length > 0);
-  const collapsedPlot = (q.plotText || "").trim().replace(/\s+/g, " ");
-  const hasValidPlotText = collapsedPlot.length >= 30 && (q.plotText || "").length <= 1000;
-  return hasMovies || hasTags || hasValidPlotText;
+  return hasPlotQuery(q);
 }
 
 export function hasFilters(q) {
   return Boolean(q.languages?.length || q.genres?.length || q.dateFrom || q.dateTo);
 }
 
-// Empty arrays and empty dates are omitted. If there are no movies and no plot
-// text, there is no plot query, so the weight is forced to 1.0 (the server does the same).
+// Empty arrays and empty dates are omitted.
 export function buildRequest(q) {
   const hasMovies = Boolean(q.movies && q.movies.length > 0);
   const collapsedPlot = (q.plotText || "").trim().replace(/\s+/g, " ");
-  const hasPlot = hasMovies || Boolean(collapsedPlot);
-
-  const req = { tag_weight: hasPlot ? q.tagWeight : 1.0, top_n: TOP_N };
+  const req = { tag_weight: q.tagWeight, top_n: TOP_N };
   if (hasMovies) req.movie_ids = q.movies.map((m) => m.id);
   if (collapsedPlot) req.plot_text = collapsedPlot;
 
