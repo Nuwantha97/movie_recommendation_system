@@ -71,7 +71,7 @@ def load_secrets() -> dict:
     else:
         raw = read_secret(os.environ['RUNTIME_SECRET_NAME'])
         runtime = json.loads(raw) if raw.lstrip().startswith('{') else env_values(raw)
-    keys = ('RDS_APP_PASSWORD', 'DAGSHUB_USER', 'DAGSHUB_TOKEN', 'GEMINI_API_KEY')
+    keys = ('RDS_APP_PASSWORD', 'DAGSHUB_TOKEN', 'GEMINI_API_KEY')
     for key in keys:
         if not isinstance(runtime.get(key), str) or not runtime[key]:
             raise ValueError(f'Missing {key} in the runtime secret')
@@ -312,39 +312,33 @@ def prepare_assets(s: dict, candidate: dict, restore: bool):
         # A separate mount leaves the existing container and rollback path intact.
         chroma_dest = assets / f"{candidate['chroma_md5']}-{uuid4().hex}"
 
-    http_pulls = []
+    pulls = []
     if pull_artifacts:
-        http_pulls.append(ARTIFACT_DVC)
+        pulls.append(ARTIFACT_DVC)
+    if chroma_error:
+        pulls.append(CHROMA_DVC)
     if restore:
-        http_pulls.append(BACKUP_DVC)
-    if not chroma_error and not http_pulls:
+        pulls.append(BACKUP_DVC)
+    if not pulls:
         return
     dvc = [sys.executable, '-m', 'dvc']
     config = ROOT / '.dvc/config.local'
     try:
         call([*dvc, 'config', '--local', 'cache.type', 'copy'])
+        # Scope the DagsHub token to DVC so it cannot replace EC2's AWS credentials.
+        token = s['DAGSHUB_TOKEN']
+        s3_env = {**os.environ, 'AWS_ACCESS_KEY_ID': token, 'AWS_SECRET_ACCESS_KEY': token}
+        s3_env.pop('AWS_SESSION_TOKEN', None)
+        s3_env.pop('AWS_SECURITY_TOKEN', None)
+        call([*dvc, 'pull', '--force', '-r', 'origin-s3',
+              *(str(pointer.relative_to(ROOT)) for pointer in pulls)], env=s3_env)
         if chroma_error:
-            # DagsHub's S3 proxy serves ranged responses for the large vector files.
-            # Scope the DagsHub token to this subprocess so it cannot replace EC2's AWS credentials.
-            token = s['DAGSHUB_TOKEN']
-            s3_env = {**os.environ, 'AWS_ACCESS_KEY_ID': token, 'AWS_SECRET_ACCESS_KEY': token}
-            s3_env.pop('AWS_SESSION_TOKEN', None)
-            s3_env.pop('AWS_SECURITY_TOKEN', None)
-            call([*dvc, 'pull', '--force', '-r', 'origin-s3', str(CHROMA_DVC.relative_to(ROOT))],
-                 env=s3_env)
             src = CHROMA_DVC.with_suffix('')
             error = chroma_snapshot_error(src)
             if error:
                 raise RuntimeError(f'Invalid Chroma snapshot from DVC: {error}')
-            verify_dvc_checkout(CHROMA_DVC)
-        if http_pulls:
-            for key, value in [('auth', 'basic'), ('user', s['DAGSHUB_USER']),
-                               ('password', s['DAGSHUB_TOKEN'])]:
-                call([*dvc, 'remote', 'modify', '--local', 'origin', key, value])
-            call([*dvc, 'pull', '--force', '-r', 'origin',
-                  *(str(pointer.relative_to(ROOT)) for pointer in http_pulls)])
-            for pointer in http_pulls:
-                verify_dvc_checkout(pointer)
+        for pointer in pulls:
+            verify_dvc_checkout(pointer)
         if chroma_error:
             CHROMA_DVC.with_suffix('').rename(chroma_dest)
             candidate['chroma_asset'] = chroma_dest.name
