@@ -19,10 +19,10 @@ if ! docker compose version >/dev/null 2>&1; then
   mv "$plugin.tmp" "$plugin"
 fi
 venv=/opt/movie-recs/deploy-venv
-if [[ ! -f "$venv/.ready-v1" ]]; then
+if [[ ! -f "$venv/.ready-v2" ]]; then
   python3.11 -m venv "$venv"
-  "$venv/bin/pip" install 'dvc>=3,<4' dvc-http 'psycopg[binary]>=3,<4'
-  touch "$venv/.ready-v1"
+  "$venv/bin/pip" install 'dvc>=3,<4' dvc-http dvc-s3 'psycopg[binary]>=3,<4'
+  touch "$venv/.ready-v2"
 fi
 export PATH="$venv/bin:$PATH"
 ca=/etc/movie-recs/global-bundle.pem

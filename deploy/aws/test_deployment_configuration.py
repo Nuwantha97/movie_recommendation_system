@@ -26,14 +26,16 @@ class ArtifactTests(unittest.TestCase):
         (self.root / '.dvc').mkdir()
         self.chroma = self.root / 'backend/chroma_data.dvc'
         self.chroma.parent.mkdir()
+        self.model = self.root / 'backend/artifacts/v1.dvc'
+        self.model.parent.mkdir()
         self.backup = self.root / 'database/moviedb.sql.gz.dvc'
         self.backup.parent.mkdir()
-        self.secrets = dict(DAGSHUB_USER='user', DAGSHUB_TOKEN='token')
+        self.secrets = dict(DAGSHUB_TOKEN='token')
         self.release = dict(artifact_md5='artifacts-hash', chroma_md5='chroma-hash')
         self.pulled_vectors = bytes(40)
         self.pulled_backup = None
         self.enterContext(patch.multiple(sync, ROOT=self.root, DATA=data, CHROMA_DVC=self.chroma,
-                                         BACKUP_DVC=self.backup))
+                                         ARTIFACT_DVC=self.model, BACKUP_DVC=self.backup))
         self.command = self.enterContext(patch.object(sync, 'call', side_effect=self.run_dvc))
 
     def write_snapshot(self, path, vector_bytes):
@@ -49,32 +51,53 @@ class ArtifactTests(unittest.TestCase):
         (segment / 'data_level0.bin').write_bytes(bytes(vector_bytes))
         return segment
 
-    def run_dvc(self, cmd):
-        if 'pull' in cmd:
-            targets = [str(self.chroma.relative_to(self.root))]
-            if self.pulled_backup is not None:
-                targets.append(str(self.backup.relative_to(self.root)))
-                expected = hashlib.md5(b'postgres').hexdigest()
-                self.backup.write_text(f'outs:\n- md5: {expected}\n')
-                self.backup.with_suffix('').write_bytes(self.pulled_backup)
-            self.assertEqual(cmd[cmd.index('pull') + 1:], ['--force', *targets])
-            checkout = self.chroma.with_suffix('')
-            self.write_snapshot(checkout, 40)
-            entries = [{'relpath': path.relative_to(checkout).as_posix(),
-                        'md5': hashlib.md5(path.read_bytes()).hexdigest()}
-                       for path in sorted(checkout.rglob('*')) if path.is_file()]
-            manifest = json.dumps(entries).encode('utf-8')
-            digest = hashlib.md5(manifest).hexdigest()
-            cache = self.root / '.dvc/cache/files/md5' / digest[:2]
-            cache.mkdir(parents=True)
-            (cache / f'{digest[2:]}.dir').write_bytes(manifest)
-            self.chroma.write_text(f'outs:\n- md5: {digest}.dir\n')
-            next(checkout.glob('*/data_level0.bin')).write_bytes(self.pulled_vectors)
-        else:
+    def write_dvc_manifest(self, pointer):
+        checkout = pointer.with_suffix('')
+        entries = [{'relpath': path.relative_to(checkout).as_posix(),
+                    'md5': hashlib.md5(path.read_bytes()).hexdigest()}
+                   for path in sorted(checkout.rglob('*')) if path.is_file()]
+        manifest = json.dumps(entries).encode('utf-8')
+        digest = hashlib.md5(manifest).hexdigest()
+        cache = self.root / '.dvc/cache/files/md5' / digest[:2]
+        cache.mkdir(parents=True, exist_ok=True)
+        (cache / f'{digest[2:]}.dir').write_bytes(manifest)
+        pointer.write_text(f'outs:\n- md5: {digest}.dir\n')
+
+    def run_dvc(self, cmd, *, env=None):
+        if 'pull' not in cmd:
+            self.assertEqual(cmd[3:], ['config', '--local', 'cache.type', 'copy'])
             (self.root / '.dvc/config.local').touch()
+            return
+        options = cmd[cmd.index('pull') + 1:]
+        self.assertEqual(options[:3], ['--force', '-r', 'origin-s3'])
+        self.assertEqual(env['AWS_ACCESS_KEY_ID'], 'token')
+        self.assertEqual(env['AWS_SECRET_ACCESS_KEY'], 'token')
+        self.assertNotIn('AWS_SESSION_TOKEN', env)
+        self.assertNotIn('AWS_SECURITY_TOKEN', env)
+        self.assertNotIn('token', cmd)
+        for path in options[3:]:
+            pointer = self.root / path
+            checkout = pointer.with_suffix('')
+            if pointer == self.chroma:
+                segment = self.write_snapshot(checkout, 40)
+                self.write_dvc_manifest(pointer)
+                (segment / 'data_level0.bin').write_bytes(self.pulled_vectors)
+            elif pointer == self.model:
+                checkout.mkdir()
+                (checkout / 'tag_matrix.npz').write_bytes(b'tag matrix')
+                self.write_dvc_manifest(pointer)
+            else:
+                self.assertEqual(pointer, self.backup)
+                self.assertIsNotNone(self.pulled_backup)
+                expected = hashlib.md5(b'postgres').hexdigest()
+                pointer.write_text(f'outs:\n- md5: {expected}\n')
+                checkout.write_bytes(self.pulled_backup)
 
     def test_chroma_update_downloads_only_changed_pointer_and_reuses_artifacts(self):
-        sync.prepare_assets(self.secrets, self.release, False)
+        with patch.dict(os.environ, AWS_ACCESS_KEY_ID='ec2-access-key', AWS_SESSION_TOKEN='ec2-session'):
+            sync.prepare_assets({'DAGSHUB_TOKEN': 'token'}, self.release, False)
+            self.assertEqual(os.environ['AWS_ACCESS_KEY_ID'], 'ec2-access-key')
+            self.assertEqual(os.environ['AWS_SESSION_TOKEN'], 'ec2-session')
         self.assertIsNone(sync.chroma_snapshot_error(self.assets / 'chroma-hash'))
         self.assertFalse((self.root / '.dvc/config.local').exists())
         self.command.reset_mock()
@@ -126,6 +149,27 @@ class ArtifactTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, r'DVC checksum mismatch for .*moviedb\.sql\.gz'):
             sync.prepare_assets(self.secrets, self.release, True)
         self.assertFalse((self.assets / 'chroma-hash').exists())
+
+    def test_initial_release_pulls_all_three_snapshots_together_from_s3(self):
+        self.release['artifact_md5'] = 'new-artifacts-hash'
+        self.pulled_backup = b'postgres'
+        sync.prepare_assets(self.secrets, self.release, True)
+        pulls = [call.args[0] for call in self.command.call_args_list if 'pull' in call.args[0]]
+        self.assertEqual(len(pulls), 1)
+        self.assertEqual(pulls[0][3:], ['pull', '--force', '-r', 'origin-s3', *(
+            str(pointer.relative_to(self.root)) for pointer in (self.model, self.chroma, self.backup)
+        )])
+        self.assertEqual((self.assets / 'new-artifacts-hash/tag_matrix.npz').read_bytes(), b'tag matrix')
+        self.assertIsNone(sync.chroma_snapshot_error(self.assets / 'chroma-hash'))
+        self.assertEqual(self.backup.with_suffix('').read_bytes(), self.pulled_backup)
+
+    def test_catalog_update_pulls_only_backup_from_s3_if_both_other_assets_are_healthy(self):
+        self.write_snapshot(self.assets / 'chroma-hash', 40)
+        self.pulled_backup = b'postgres'
+        sync.prepare_assets(self.secrets, self.release, True)
+        self.assertEqual(self.command.call_args.args[0][3:], [
+            'pull', '--force', '-r', 'origin-s3', str(self.backup.relative_to(self.root))
+        ])
 
 
 class CloudflareTests(unittest.TestCase):
