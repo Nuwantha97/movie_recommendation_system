@@ -49,32 +49,43 @@ class ArtifactTests(unittest.TestCase):
         (segment / 'data_level0.bin').write_bytes(bytes(vector_bytes))
         return segment
 
-    def run_dvc(self, cmd):
-        if 'pull' in cmd:
-            targets = [str(self.chroma.relative_to(self.root))]
-            if self.pulled_backup is not None:
-                targets.append(str(self.backup.relative_to(self.root)))
-                expected = hashlib.md5(b'postgres').hexdigest()
-                self.backup.write_text(f'outs:\n- md5: {expected}\n')
-                self.backup.with_suffix('').write_bytes(self.pulled_backup)
-            self.assertEqual(cmd[cmd.index('pull') + 1:], ['--force', *targets])
-            checkout = self.chroma.with_suffix('')
-            self.write_snapshot(checkout, 40)
-            entries = [{'relpath': path.relative_to(checkout).as_posix(),
-                        'md5': hashlib.md5(path.read_bytes()).hexdigest()}
-                       for path in sorted(checkout.rglob('*')) if path.is_file()]
-            manifest = json.dumps(entries).encode('utf-8')
-            digest = hashlib.md5(manifest).hexdigest()
-            cache = self.root / '.dvc/cache/files/md5' / digest[:2]
-            cache.mkdir(parents=True)
-            (cache / f'{digest[2:]}.dir').write_bytes(manifest)
-            self.chroma.write_text(f'outs:\n- md5: {digest}.dir\n')
-            next(checkout.glob('*/data_level0.bin')).write_bytes(self.pulled_vectors)
-        else:
+    def run_dvc(self, cmd, *, env=None):
+        if 'pull' not in cmd:
             (self.root / '.dvc/config.local').touch()
+            return
+        options = cmd[cmd.index('pull') + 1:]
+        backup_options = ['--force', '-r', 'origin', str(self.backup.relative_to(self.root))]
+        if options == backup_options:
+            self.assertIsNone(env)
+            self.assertIsNotNone(self.pulled_backup)
+            expected = hashlib.md5(b'postgres').hexdigest()
+            self.backup.write_text(f'outs:\n- md5: {expected}\n')
+            self.backup.with_suffix('').write_bytes(self.pulled_backup)
+            return
+        self.assertEqual(options, ['--force', '-r', 'origin-s3', str(self.chroma.relative_to(self.root))])
+        self.assertEqual(env['AWS_ACCESS_KEY_ID'], 'token')
+        self.assertEqual(env['AWS_SECRET_ACCESS_KEY'], 'token')
+        self.assertNotIn('AWS_SESSION_TOKEN', env)
+        self.assertNotIn('AWS_SECURITY_TOKEN', env)
+        self.assertNotIn('token', cmd)
+        checkout = self.chroma.with_suffix('')
+        self.write_snapshot(checkout, 40)
+        entries = [{'relpath': path.relative_to(checkout).as_posix(),
+                    'md5': hashlib.md5(path.read_bytes()).hexdigest()}
+                   for path in sorted(checkout.rglob('*')) if path.is_file()]
+        manifest = json.dumps(entries).encode('utf-8')
+        digest = hashlib.md5(manifest).hexdigest()
+        cache = self.root / '.dvc/cache/files/md5' / digest[:2]
+        cache.mkdir(parents=True)
+        (cache / f'{digest[2:]}.dir').write_bytes(manifest)
+        self.chroma.write_text(f'outs:\n- md5: {digest}.dir\n')
+        next(checkout.glob('*/data_level0.bin')).write_bytes(self.pulled_vectors)
 
     def test_chroma_update_downloads_only_changed_pointer_and_reuses_artifacts(self):
-        sync.prepare_assets(self.secrets, self.release, False)
+        with patch.dict(os.environ, AWS_ACCESS_KEY_ID='ec2-access-key', AWS_SESSION_TOKEN='ec2-session'):
+            sync.prepare_assets({'DAGSHUB_TOKEN': 'token'}, self.release, False)
+            self.assertEqual(os.environ['AWS_ACCESS_KEY_ID'], 'ec2-access-key')
+            self.assertEqual(os.environ['AWS_SESSION_TOKEN'], 'ec2-session')
         self.assertIsNone(sync.chroma_snapshot_error(self.assets / 'chroma-hash'))
         self.assertFalse((self.root / '.dvc/config.local').exists())
         self.command.reset_mock()

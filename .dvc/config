@@ -2,3 +2,8 @@
     remote = origin
 ['remote "origin"']
     url = https://dagshub.com/dilminidasunika/movie_recommendation_system.dvc
+['remote "origin-s3"']
+    url = s3://dvc
+    endpointurl = https://dagshub.com/dilminidasunika/movie_recommendation_system.s3
+    region = us-east-1
+    verify = true

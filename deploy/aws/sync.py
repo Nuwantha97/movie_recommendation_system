@@ -312,30 +312,39 @@ def prepare_assets(s: dict, candidate: dict, restore: bool):
         # A separate mount leaves the existing container and rollback path intact.
         chroma_dest = assets / f"{candidate['chroma_md5']}-{uuid4().hex}"
 
-    pulls = []
+    http_pulls = []
     if pull_artifacts:
-        pulls.append(ARTIFACT_DVC)
-    if chroma_error:
-        pulls.append(CHROMA_DVC)
+        http_pulls.append(ARTIFACT_DVC)
     if restore:
-        pulls.append(BACKUP_DVC)
-    if not pulls:
+        http_pulls.append(BACKUP_DVC)
+    if not chroma_error and not http_pulls:
         return
     dvc = [sys.executable, '-m', 'dvc']
-    call([*dvc, 'config', '--local', 'cache.type', 'copy'])
     config = ROOT / '.dvc/config.local'
     try:
-        for key, value in [('auth', 'basic'), ('user', s['DAGSHUB_USER']),
-                           ('password', s['DAGSHUB_TOKEN'])]:
-            call([*dvc, 'remote', 'modify', '--local', 'origin', key, value])
-        call([*dvc, 'pull', '--force', *(str(pointer.relative_to(ROOT)) for pointer in pulls)])
+        call([*dvc, 'config', '--local', 'cache.type', 'copy'])
         if chroma_error:
+            # DagsHub's S3 proxy serves ranged responses for the large vector files.
+            # Scope the DagsHub token to this subprocess so it cannot replace EC2's AWS credentials.
+            token = s['DAGSHUB_TOKEN']
+            s3_env = {**os.environ, 'AWS_ACCESS_KEY_ID': token, 'AWS_SECRET_ACCESS_KEY': token}
+            s3_env.pop('AWS_SESSION_TOKEN', None)
+            s3_env.pop('AWS_SECURITY_TOKEN', None)
+            call([*dvc, 'pull', '--force', '-r', 'origin-s3', str(CHROMA_DVC.relative_to(ROOT))],
+                 env=s3_env)
             src = CHROMA_DVC.with_suffix('')
             error = chroma_snapshot_error(src)
             if error:
                 raise RuntimeError(f'Invalid Chroma snapshot from DVC: {error}')
-        for pointer in pulls:
-            verify_dvc_checkout(pointer)
+            verify_dvc_checkout(CHROMA_DVC)
+        if http_pulls:
+            for key, value in [('auth', 'basic'), ('user', s['DAGSHUB_USER']),
+                               ('password', s['DAGSHUB_TOKEN'])]:
+                call([*dvc, 'remote', 'modify', '--local', 'origin', key, value])
+            call([*dvc, 'pull', '--force', '-r', 'origin',
+                  *(str(pointer.relative_to(ROOT)) for pointer in http_pulls)])
+            for pointer in http_pulls:
+                verify_dvc_checkout(pointer)
         if chroma_error:
             CHROMA_DVC.with_suffix('').rename(chroma_dest)
             candidate['chroma_asset'] = chroma_dest.name
