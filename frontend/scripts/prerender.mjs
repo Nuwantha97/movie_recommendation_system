@@ -1,6 +1,8 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { build } from "vite";
-import { getMetadata, ORIGIN, PUBLIC_PAGES, STRUCTURED_DATA } from "../src/routes.js";
+import { adsAllowed, getMetadata, ORIGIN, PUBLIC_PAGES, STRUCTURED_DATA } from "../src/routes.js";
+
+const ADSENSE_SCRIPT = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6607775061175830" crossorigin="anonymous"></script>';
 
 await build({
   publicDir: false,
@@ -54,6 +56,7 @@ function metadata(path) {
   for (const [field, value] of Object.entries(fields)) {
     if (value) tags.push(`<meta ${field.startsWith("og:") ? "property" : "name"}="${field}" content="${escape(value)}" />`);
   }
+  if (adsAllowed(path)) tags.push(ADSENSE_SCRIPT);
   if (path === "/") {
     tags.push(`<script id="duallens-schema" type="application/ld+json">${JSON.stringify(STRUCTURED_DATA)}</script>`);
   }
@@ -69,7 +72,9 @@ const pages = [
 for (const [path, file] of pages) {
   const html = template.replace(metadataMarker, () => metadata(path)).replace(rootMarker,
     () => `<div id="root" data-route="${path}">${render(path)}</div>`);
-  await writeFile(new URL(file, out), html);
+  const target = new URL(file, out);
+  await mkdir(new URL(".", target), { recursive: true });
+  await writeFile(target, html);
 }
 
 const locs = Object.keys(PUBLIC_PAGES).map((path) => `  <url><loc>${ORIGIN}${path}</loc></url>`).join("\n");

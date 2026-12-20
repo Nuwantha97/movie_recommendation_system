@@ -1,3 +1,5 @@
+import { GUIDES, guidePath } from "./guides/index.js";
+
 export const ORIGIN = "https://duallens-movies.app";
 export const REPOSITORY = "https://github.com/dilminidasunika/movie_recommendation_system";
 
@@ -14,6 +16,18 @@ export const PUBLIC_PAGES = {
     title: "How DualLens Movie Recommendations Work",
     description: "See how movie anchors, a plot description, tags, filters, and signal weights shape your DualLens recommendations.",
   },
+  "/guides": {
+    title: "Movie Discovery Guides | DualLens",
+    description: "Guides to finding better movie recommendations: plot vs tag similarity, writing plot searches, filters, and how DualLens surfaces long-tail films.",
+  },
+  ...Object.fromEntries(GUIDES.map((guide) => [guidePath(guide), {
+    title: `${guide.title} | DualLens`,
+    description: guide.description,
+  }])),
+  "/contact": {
+    title: "Contact DualLens",
+    description: "Contact the people behind DualLens about the site, catalog corrections, privacy requests, or bug reports.",
+  },
   "/privacy": {
     title: "Privacy Policy | DualLens",
     description: "Read how DualLens handles discovery requests, browser storage, service providers, and advertising.",
@@ -23,6 +37,12 @@ export const PUBLIC_PAGES = {
     description: "Read the DualLens terms for movie discovery, generated recommendations, and third-party materials.",
   },
 };
+
+// Google-served ads appear only on article pages with substantial publisher content,
+// never on the discovery tool, movie details, navigation, policy or error screens.
+export function adsAllowed(path) {
+  return GUIDES.some((guide) => guidePath(guide) === path);
+}
 
 const MOVIE_META = {
   title: "Movie Details | DualLens",
