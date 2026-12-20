@@ -67,7 +67,7 @@ function About({ onNavigate }) {
 
       <section className="public-section" aria-labelledby="team-title">
         <h2 id="team-title">Who runs DualLens</h2>
-        <p>DualLens is an independent project built and maintained by two developers, <a href="https://github.com/Nuwantha97">Nuwantha</a> and <a href="https://github.com/dilminidasunika">dilminidasunika</a>. We started it because the recommendations we kept getting elsewhere were the same famous films, and we wanted a way to find the obscure, older and regional titles that never make a top-ten list.</p>
+        <p>DualLens is an independent project built and maintained by two developers. We started it because the recommendations we kept getting elsewhere were the same famous films, and we wanted a way to find the obscure, older and regional titles that never make a top-ten list.</p>
         <p>We designed the recommendation engine, cleaned and processed the catalog, and write the <a href="/guides" onClick={onNavigate}>guides</a> on this site from what we learned along the way. DualLens has no accounts and does not rank by popularity. Questions, corrections and bug reports are welcome on the <a href="/contact" onClick={onNavigate}>contact page</a>.</p>
       </section>
 
