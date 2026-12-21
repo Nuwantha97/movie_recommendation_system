@@ -111,6 +111,21 @@ test("production artifacts expose only canonical public pages to crawlers", asyn
   const html = await read("index.html");
   const schema = JSON.parse(html.match(/<script id="duallens-schema" type="application\/ld\+json">(.*?)<\/script>/)[1]);
   assert.deepEqual(schema["@graph"].map((item) => item["@type"]), ["WebSite", "WebApplication"]);
+  for (const guide of GUIDES) {
+    const url = ORIGIN + guidePath(guide);
+    const page = await read(guidePath(guide).slice(1) + ".html");
+    const data = JSON.parse(page.match(/<script id="duallens-article" type="application\/ld\+json">(.*?)<\/script>/)[1]);
+    const [article, breadcrumbs] = data["@graph"];
+    assert.equal(article["@type"], "Article");
+    assert.equal(article.headline, guide.title);
+    assert.equal(article.datePublished, guide.published);
+    assert.equal(article.mainEntityOfPage, url);
+    assert.deepEqual(breadcrumbs.itemListElement.map((item) => item.item), [ORIGIN + "/", ORIGIN + "/guides", url]);
+    assert.ok(sitemap.includes(`<loc>${url}</loc><lastmod>${guide.published}</lastmod>`), `${guide.slug} lastmod`);
+  }
+  for (const file of ["index.html", "guides.html", "about.html", "movie-shell.html", "404.html"]) {
+    assert.doesNotMatch(await read(file), /duallens-article/, `${file} must not carry Article markup`);
+  }
   assert.match(await read("robots.txt"), /Sitemap: https:\/\/duallens-movies\.app\/sitemap\.xml/);
   assert.equal(await read("ads.txt"), await readFile(new URL("../public/ads.txt", import.meta.url), "utf8"));
 });

@@ -70,6 +70,37 @@ export function getMetadata(path) {
   };
 }
 
+// Article and breadcrumb markup for a guide page, built from the guide's own metadata.
+export function guideStructuredData(guide) {
+  const url = ORIGIN + guidePath(guide);
+  const team = { "@type": "Organization", name: "DualLens team", url: ORIGIN + "/about" };
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        headline: guide.title,
+        description: guide.description,
+        datePublished: guide.published,
+        dateModified: guide.published,
+        author: team,
+        publisher: { "@type": "Organization", name: "DualLens", url: ORIGIN + "/", logo: ORIGIN + "/logo.png" },
+        image: ORIGIN + "/logo.png",
+        inLanguage: "en",
+        mainEntityOfPage: url,
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "DualLens", item: ORIGIN + "/" },
+          { "@type": "ListItem", position: 2, name: "Guides", item: ORIGIN + "/guides" },
+          { "@type": "ListItem", position: 3, name: guide.title, item: url },
+        ],
+      },
+    ],
+  };
+}
+
 export const STRUCTURED_DATA = {
   "@context": "https://schema.org",
   "@graph": [
