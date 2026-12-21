@@ -2,7 +2,7 @@ export default {
   slug: "writing-plot-descriptions",
   title: "How to write a plot description that finds the right movies",
   description: "Practical rules for writing a free-text plot search in DualLens: what to include, what to leave out, and examples of weak and strong descriptions.",
-  published: "2026-12-20",
+  published: "2026-12-21",
   intro: [
     "DualLens lets you search by describing a story in your own words instead of naming a film. It is the most flexible way to search, and also the easiest to get wrong. A vague description returns vague results. A description written the way movie overviews are written returns results that feel uncannily close.",
     "This guide explains how the plot search reads your text and gives concrete rules for writing descriptions that work.",
@@ -66,7 +66,7 @@ export default {
         "Here is how a vague request can be rewritten into something the plot search can use.",
         "Vague: “Something like a survival movie in the snow.”",
         "Rewritten: “After their small plane crashes in a remote mountain range, a group of strangers must ration food and decide whether to wait for rescue or attempt a dangerous trek through the snow.”",
-        "Vague: “A sad movie about family.”",
+        "Vague: “A sad movie about a family drifting apart.”",
         "Rewritten: “An elderly father travels across the country to visit his adult children, only to find that each of them is too busy to spend time with him.”",
         "Vague: “A clever crime film with a twist.”",
         "Rewritten: “A small-time thief is hired to steal a painting from a private collector, but during the job he realises he is being set up to take the blame for a murder.”",
@@ -74,9 +74,17 @@ export default {
       ],
     },
     {
+      heading: "What the snow example actually returned",
+      paragraphs: [
+        "We ran the first pair on DualLens in December 2026. The vague version, “Something like a survival movie in the snow”, returned films whose overviews are one-line notes about snow: a 1969 German documentary about skiing (Happening in Weiß), a 1918 short about children playing in the snow, a snowboarding film and a Daffy Duck cartoon. None of them is a survival story.",
+        "The rewritten version put The Mountain Between Us (2017), in which two strangers are stranded on a snowy mountain after a plane crash, at the top. Broken Journey (1948), about survivors of a crash on an Alpine glacier deciding whether to wait for help, came third. Further down were The Wolves (2022), about a plane crash in the Siberian ice fields, and Family Flight (1972), about a family forced to cooperate after their plane crash-lands in the wilderness. Almost every film in the top ten was a crash or stranding story.",
+        "One detail surprised us. The vague search had the higher plot scores, around 0.68 to 0.74, against 0.54 to 0.66 for the rewritten one. A short, vague description is very close to other short, vague overviews, so it can score highly while matching nothing useful. That is why the plot score alone is not a good measure of whether your description worked.",
+      ],
+    },
+    {
       heading: "When results still look wrong",
       list: [
-        "Check the plot scores. If the top results all have low plot scores, your description is probably too general. Add one concrete detail and search again.",
+        "Read the overviews, not just the scores. If the top results have one-line overviews that share a single word with your description, it is probably too general, even when the plot scores look high. Add one concrete detail and search again.",
         "Look for repeated wording. If many results seem unrelated but have near-identical overviews, you may have matched boilerplate catalog text. Rephrase with more specific nouns.",
         "Add an anchor movie. If you can think of even one film that is close to what you want, add it. The blended query is often more stable than text alone.",
         "Move the slider toward plot. If you have added tags as well, a tag-heavy balance can push plot-similar films down the list.",

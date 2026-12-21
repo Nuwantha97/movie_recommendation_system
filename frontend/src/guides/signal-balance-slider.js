@@ -48,6 +48,7 @@ export default {
       paragraphs: [
         "The ends of the slider are useful diagnostic tools. Set it to 100% plot and you see what the plot signal alone thinks is closest. Set it to 100% tags and you see the tag signal’s view. If the two lists look completely different, your search has two distinct interpretations, and you can choose the one you meant.",
         "Running both extremes on the same anchor is also a good way to learn about a film. The pure-tag list shows its creative neighbourhood: same people, same keywords, same genres. The pure-plot list shows its story neighbourhood, which often crosses languages and decades.",
+        "Here is what that looked like when we tried it with Interstellar as the anchor in December 2026. At 100% plot, Prometheus (2012) came first. At 100% tags, Singularity (2016) did, and the two top-ten lists shared no films. At the default 50%, Passage to Mars (2016), a documentary about a NASA Arctic expedition, came first. It was not top on either signal, but it did reasonably well on both, with a tag score of about 0.23 and a plot score of about 0.58. Prometheus dropped to fifth, and Under the Rainbow (1999), about space explorers born in space returning to Earth, rose from eighth on the tag list to second. That is the job of the middle setting: it rewards films that are good on both counts rather than best on one.",
       ],
     },
     {

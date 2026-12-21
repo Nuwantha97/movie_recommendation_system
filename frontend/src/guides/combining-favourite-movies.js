@@ -2,7 +2,7 @@ export default {
   slug: "combining-favourite-movies",
   title: "Searching with several favourite movies at once",
   description: "How DualLens combines multiple anchor movies into one search, when that produces great results, and when it quietly goes wrong.",
-  published: "2026-12-20",
+  published: "2026-12-21",
   intro: [
     "One anchor movie gives DualLens a clear target. Several anchors give it a richer picture of your taste, but only if the films have something in common. This guide explains how multiple anchors are combined and how to choose them so the combination helps rather than hurts.",
   ],
@@ -29,6 +29,14 @@ export default {
         "Now suppose you add a space adventure, a romantic comedy and a war documentary because you like all three. Their vectors point in very different directions. The average of very different directions is a point that is not especially close to any of them. It can sit in a bland middle region of the space where generic overviews live.",
         "The results in this case are often disappointing in a specific way: they are not like any of your anchors, and their plot scores are low across the board. The system did exactly what you asked. It found films that sit between your favourites. There just is not much there.",
         "A rule of thumb: if you would not describe your anchors with one sentence, do not search with them together. Run one search per anchor instead, or group anchors by what they share.",
+      ],
+    },
+    {
+      heading: "Both cases on the real catalog",
+      paragraphs: [
+        "We tried both kinds of anchor set on DualLens in December 2026, with the slider at the default 50%.",
+        "For an agreeing set we used three investigations of serial killers: Zodiac (2007), Memories of Murder (2003) and Prisoners (2013). The top result was The Zodiac (2005), a smaller film about the same real case. Below it were Black Dove (2026), Mud Flat Murders (2021) and The Boston Strangler (2006). Most of the top ten were about a detective hunting a killer, and plot scores ran from about 0.57 to 0.74.",
+        "For a disagreeing set we used Interstellar (2014), Notting Hill (1999) and the First World War documentary They Shall Not Grow Old (2018). The top ten was mostly documentaries and essay films: a short about exploring the old mines of Cornwall (The Lost Boys of Carbis Bay, 2025), a film about everyday life around Auschwitz today (After, 2012), and a 1945 documentary about Britain returning to normal life after the war. None of them is much like any of the three anchors, and plot scores were lower, about 0.47 to 0.56. That is the bland middle region in practice.",
       ],
     },
     {

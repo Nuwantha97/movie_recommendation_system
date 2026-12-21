@@ -75,6 +75,15 @@ export default {
       ],
     },
     {
+      heading: "An example: Interstellar both ways",
+      paragraphs: [
+        "To see how different the two signals are, we searched DualLens with Interstellar as the only anchor in December 2026, once with the slider at 100% plot and once at 100% tags.",
+        "The plot-only list was all about space travel and wormholes. Prometheus (2012) came first. Further down were The Beyond (2018), about astronauts sent through a newly discovered wormhole, and Space Chimps (2008), an animated film whose chimpanzee astronauts are launched into a wormhole. Plot scores ran from about 0.60 to 0.68, but tag scores were mostly between 0.07 and 0.16, because these films share few people or keywords with Interstellar.",
+        "The tag-only list looked quite different. Singularity (2016), about an astrophysicist and his daughter travelling to an anomaly at the edge of the solar system, came first. Second was Inside ‘Interstellar’ (2015), a documentary about the making of the film, which shares many of its people. The rest were mostly small science-fiction dramas about time travel and space missions. Tag scores here were about 0.29 to 0.35.",
+        "Not one film appeared in both top-ten lists. Each signal had a sensible but different idea of what “like Interstellar” means.",
+      ],
+    },
+    {
       heading: "",
       paragraphs: [
         "Neither score predicts whether you will enjoy a film. They measure resemblance, and resemblance is only useful when you know which kind you are looking for. The next time a result surprises you, check which score put it there. That usually tells you more about the film than the combined number does.",

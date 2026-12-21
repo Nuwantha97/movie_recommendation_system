@@ -2,7 +2,7 @@ export default {
   slug: "popularity-free-recommendations",
   title: "Why DualLens doesn’t rank movies by popularity",
   description: "Most recommenders push the same famous films. Here is why DualLens ignores popularity entirely and what that changes about the movies you find.",
-  published: "2026-12-20",
+  published: "2026-12-21",
   intro: [
     "Open almost any streaming service and the rows look familiar: the same few hundred titles, recently released, heavily marketed, widely watched. That is not an accident. Most recommendation systems learn from what other people clicked, rated or finished, and what other people watch is mostly what is already popular. The result is a feedback loop. Popular films get recommended, so they get watched, so they look even more relevant the next time the model is trained.",
     "DualLens was built to step outside that loop. It has no popularity score, no view counts, no ratings and no user history. This article explains why we made that choice, what it costs, and how to get the most out of a recommender that treats an obscure 1970s drama and a recent blockbuster as equals.",
@@ -29,6 +29,13 @@ export default {
       heading: "",
       paragraphs: [
         "Neither signal knows how famous a film is. A match score only measures how close a film is to your search on those two dimensions. When two films tie on the combined score, DualLens breaks the tie using the plot score and then a fixed internal order, never a popularity number. There is no popularity column to fall back on, by design.",
+      ],
+    },
+    {
+      heading: "What a famous anchor returns",
+      paragraphs: [
+        "You can see this with one of the most famous films ever made. When we searched with The Godfather (1972) as the only anchor in December 2026, the top four results were Coppola’s own Godfather films: Part II, Part III, the 2020 re-edit The Godfather, Coda, and a 2016 combined edit of the first two films. That is what you would expect. They share the story, the characters and the creative team.",
+        "After those, the list moved straight into the long tail. Next came The restaurant father (2024), a small drama about an heir to a crime family. A Broken Code (2012) follows two brothers hunting their mob-boss grandfather’s killer, and The Swap (1979) a man released from prison who tries to find out who killed his brother. Vito and the Others (1991) is an Italian film about a boy growing up on the back streets of Naples. Few people will have heard of any of them. They ranked there because their stories are close to The Godfather’s, not because many people watched them.",
       ],
     },
     {

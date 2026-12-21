@@ -2,7 +2,7 @@ export default {
   slug: "filters-vs-tags",
   title: "Filters vs tags: narrowing a search without losing good films",
   description: "DualLens filters remove films, while tags only reorder them. Learn when to use language, genre and date filters, when to use tags, and how to avoid empty results.",
-  published: "2026-12-20",
+  published: "2026-12-21",
   intro: [
     "DualLens gives you two ways to shape a search beyond choosing a movie or writing a plot: filters and tags. They look similar in the interface, and both can mention genres or languages, but they work in opposite ways. Filters decide which films are allowed to appear. Tags only change the order of the films that are allowed. Mixing them up is the most common reason for searches that return too little or the wrong thing.",
   ],
@@ -69,8 +69,9 @@ export default {
     {
       heading: "A worked example",
       paragraphs: [
-        "Say you want Korean crime films with a strong revenge story. One approach is to set original language to Korean, genre to Crime, and write a short plot description about a man seeking revenge for his family. That works if the catalog has enough Korean crime films with good overviews.",
-        "A more flexible approach keeps the Korean language filter but drops the genre filter, adds a revenge keyword chip, and sets the slider toward plot. Now thrillers and dramas that are not tagged as Crime can still appear if their story fits. You will usually get a longer, more varied list, and the best results tend to be the same either way.",
+        "Say you want Korean films with a strong revenge story. We tried two approaches on DualLens in December 2026, both with the same plot description: “A man seeks revenge on the people who murdered his family and destroyed his life.”",
+        "The strict approach set original language to Korean, genre to Crime, and left the slider at 50%. Choosing a genre filter also adds that genre as a tag, so every Crime film got the same tag boost, and that boost did most of the ranking. The top five, led by Female Tazza (2021) and Hit Man (2022), all had a tag score of about 0.71 but plot scores of only 0.33 to 0.40. The list was a mix of Korean crime stories about gambling, phishing rings and kidnapping. Some involved revenge, but many did not.",
+        "The flexible approach kept the Korean language filter, dropped the genre filter, added a revenge keyword chip and set the slider to 70% plot. Nearly every overview in the top ten was about revenge, including Sympathy for Mr. Vengeance (2002), Oldboy (2003) and 26 Years (2012), along with older films such as The Golden Belt (1976). Many of these are tagged Action, Thriller or Drama rather than Crime, so the genre filter had shut them out. The two top-ten lists did not share a single film.",
       ],
     },
     {
