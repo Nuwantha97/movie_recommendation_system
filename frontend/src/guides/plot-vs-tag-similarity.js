@@ -2,7 +2,7 @@ export default {
   slug: "plot-vs-tag-similarity",
   title: "Plot similarity vs tag similarity: two ways movies can be alike",
   description: "Two films can be alike because they tell the same kind of story or because they share people, genres and themes. Learn how DualLens measures each and when to trust which.",
-  published: "2026-12-20",
+  published: "2026-12-21",
   intro: [
     "Ask two friends why two movies are similar and you may get two different answers. One says both are about a heist that goes wrong. The other says both star the same actor and come from the same director. Both are right. They are just measuring different things.",
     "DualLens measures both, separately, and lets you decide how much each one matters. This guide explains what each signal actually compares, where each one is strong, and where each one fails.",
@@ -35,14 +35,14 @@ export default {
     {
       heading: "Tag similarity: comparing who and what",
       paragraphs: [
-        "The tag signal ignores the story text. It looks at structured facts: genres, cast members, director, writers, producers, music composer, production countries, spoken languages and keywords. Each value becomes a token, so “Christopher Nolan” in the director field becomes one token and “Science Fiction” in the genre field becomes another. Tokens are kept separate by field, so a keyword that happens to match a genre name is not confused with the genre itself.",
-        "Each film becomes a long, mostly empty vector with a count for every token it has. DualLens compares these vectors with cosine similarity as well. Films that share many tokens, especially rare ones, score highly. Sharing a rare keyword or a little-known actor says much more than sharing the genre “Drama”, which hundreds of thousands of films have.",
+        "The tag signal ignores the story text. It looks at structured facts: genres, cast members, director, writers, producers, music composer, production countries, spoken languages and keywords. Each value becomes a token, so “Christopher Nolan” in the director field becomes one token and “Science Fiction” in the genre field becomes another. Genres and keywords are processed in separate groups, so a keyword that happens to match a genre name is not confused with the genre itself.",
+        "Each film becomes a long, mostly empty vector with a count for every token it has. DualLens compares these vectors with cosine similarity as well. Films that share many tokens score highly. Every shared token counts the same, but broad ones such as the genre “Drama”, which hundreds of thousands of films have, lift so many films at once that they barely change the order. Specific shared tokens, such as a niche keyword or a regular collaborator, are what separate a few close matches from the rest.",
       ],
     },
     {
       heading: "Where tag similarity is strong",
       list: [
-        "Following people. If you like a director, writer, composer or actor, tags will reliably surface their other work and the work of frequent collaborators.",
+        "Following people. Add a director, writer, composer or actor as a tag chip and DualLens will surface their other work and the work of frequent collaborators, even for people with only a few credits. From an anchor movie alone, only people credited on enough films to be in the tag vocabulary carry over, so add the people you care about as chips.",
         "Precise themes. Keywords such as “time loop”, “heist” or “based on novel” are often more exact than a plot summary.",
         "Films with weak overviews. A film with a missing or one-line description can still have a full cast list and good keywords.",
       ],

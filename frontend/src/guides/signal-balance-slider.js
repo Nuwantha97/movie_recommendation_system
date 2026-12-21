@@ -2,7 +2,7 @@ export default {
   slug: "signal-balance-slider",
   title: "Choosing the plot and tag balance: settings that work",
   description: "What the DualLens signal balance slider actually changes, how match scores are calculated, and recommended settings for common kinds of search.",
-  published: "2026-12-20",
+  published: "2026-12-21",
   intro: [
     "Every DualLens search has a slider that sets how much the final ranking depends on plot similarity versus tag similarity. The default is an even split. Moving it is the single fastest way to change what kind of results you get, so it is worth understanding exactly what it does.",
   ],
@@ -47,7 +47,7 @@ export default {
       heading: "Using the extremes",
       paragraphs: [
         "The ends of the slider are useful diagnostic tools. Set it to 100% plot and you see what the plot signal alone thinks is closest. Set it to 100% tags and you see the tag signal’s view. If the two lists look completely different, your search has two distinct interpretations, and you can choose the one you meant.",
-        "Running both extremes on the same anchor is also a good way to learn about a film. The pure-tag list shows its creative neighbourhood: same people, same production companies, same genres. The pure-plot list shows its story neighbourhood, which often crosses languages and decades.",
+        "Running both extremes on the same anchor is also a good way to learn about a film. The pure-tag list shows its creative neighbourhood: same people, same keywords, same genres. The pure-plot list shows its story neighbourhood, which often crosses languages and decades.",
       ],
     },
     {
